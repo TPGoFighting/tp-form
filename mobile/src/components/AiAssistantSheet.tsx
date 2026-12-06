@@ -112,13 +112,13 @@ export function AiAssistantSheet({ visible, onClose, formId, currentSchema, init
   const busy = ai.streamingState !== 'idle';
   const [mode, setMode] = useState<'new' | 'refine'>(formId ? 'refine' : 'new');
   const [prompt, setPrompt] = useState(initialPrompt ?? '');
-  const [promptHeight, setPromptHeight] = useState(44);
+  const [promptHeight, setPromptHeight] = useState(34);
   const [panel, setPanel] = useState<'chat' | 'models' | 'preview' | 'logic'>('chat');
   const [localConflict, setConflict] = useState(false);
   const editorSchema = useEditorStore((state) => state.schema);
   const conflict = localConflict || Boolean(artifact && editorSchema && editorSchema.id === formId && hasArtifactConflict(editorSchema, artifact));
   const messages = useRef<ScrollView>(null);
-  const focus = useInputFocus(24);
+  const focus = useInputFocus(20);
   const reduced = useReducedMotion();
   const canSend = Boolean(prompt.trim()) && !busy && !ai.applying && artifact?.status !== 'ready';
   const sendProgress = useSharedValue(Number(canSend));
@@ -182,18 +182,18 @@ export function AiAssistantSheet({ visible, onClose, formId, currentSchema, init
       footer={panel === 'chat' && (
         <View style={styles.compose}>
           <TextInput
-            value={prompt} onChangeText={(next) => { setPrompt(next); if (Platform.OS === 'web' && !next) setPromptHeight(44); }} maxLength={4000} multiline numberOfLines={Platform.OS === 'web' ? 1 : undefined} placeholder="你想做什么？"
-            onContentSizeChange={Platform.OS === 'web' ? (e) => { setPromptHeight(Math.min(116, Math.max(44, Math.ceil(e.nativeEvent.contentSize.height)))); } : undefined}
+            value={prompt} onChangeText={(next) => { setPrompt(next); if (Platform.OS === 'web' && !next) setPromptHeight(34); }} maxLength={4000} multiline numberOfLines={Platform.OS === 'web' ? 1 : undefined} placeholder="你想做什么？"
+            onContentSizeChange={Platform.OS === 'web' ? (e) => { setPromptHeight(Math.min(104, Math.max(34, Math.ceil(e.nativeEvent.contentSize.height)))); } : undefined}
             onFocus={focus.onFocus} onBlur={focus.onBlur}
             placeholderTextColor={colors.muted} accessibilityLabel="给 AI 助手的指令"
             style={[styles.prompt, Platform.OS === 'web' ? { height: promptHeight } : undefined]}
           />
           {busy && matching
-            ? <IconCircleButton filled label="停止生成" onPress={ai.abort}><Square size={15} fill={colors.surface} color={colors.surface} /></IconCircleButton>
+            ? <IconCircleButton filled label="停止生成" onPress={ai.abort}><Square size={12} fill={colors.surface} color={colors.surface} /></IconCircleButton>
             : <IconCircleButton label="发送" style={styles.send} dimWhenDisabled={false} disabled={!canSend} onPress={() => { void send(); }}>
-              <ArrowUp size={20} color="#8E95A3" />
+              <ArrowUp size={16} color="#8E95A3" />
               <Animated.View pointerEvents="none" style={[styles.sendReady, sendReady]}>
-                <ArrowUp size={20} color={colors.surface} />
+                <ArrowUp size={16} color={colors.surface} />
               </Animated.View>
             </IconCircleButton>}
           {focus.ring}
@@ -205,7 +205,7 @@ export function AiAssistantSheet({ visible, onClose, formId, currentSchema, init
       {panel === 'chat' && <>
         <View style={styles.toolbar}>
           <View style={styles.identity}>
-            <AiOrbAvatar size="sm" interactive={false} state={matching ? ai.streamingState : 'idle'} />
+            <AiOrbAvatar diameter={26} interactive={false} state={matching ? ai.streamingState : 'idle'} />
             <View style={[styles.statusDot, { backgroundColor: ai.online ? colors.published : colors.muted }]} />
             <Text style={styles.small}>{ai.online ? '在线' : '离线'}</Text>
           </View>
@@ -274,20 +274,20 @@ export function AiAssistantSheet({ visible, onClose, formId, currentSchema, init
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
-  modeControl: { width: 152 },
+  modeControl: { width: 120 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  identity: { paddingLeft: 5, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  statusDot: { height: 6, width: 6, borderRadius: 3, marginLeft: 4 },
-  strong: { ...typography.body, fontWeight: '700' },
+  identity: { paddingLeft: 4, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  statusDot: { height: 5, width: 5, borderRadius: 2.5, marginLeft: 3 },
+  strong: { ...typography.body, fontWeight: '600' },
   small: { ...typography.secondary, ...typography.numbers },
-  compose: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, borderRadius: 24,
+  compose: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, borderRadius: 20,
     borderCurve: 'continuous', backgroundColor: '#F3F4F6', padding: 3 },
   send: { borderWidth: 0, backgroundColor: '#E2E5EB' },
-  sendReady: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.obsidian, borderRadius: 22,
+  sendReady: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.obsidian, borderRadius: 17,
     borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   starter: { backgroundColor: '#F6F7F9' },
-  input: { minHeight: 44, paddingVertical: 10, paddingHorizontal: 12, color: colors.ink, fontSize: 15, backgroundColor: colors.surface, borderRadius: 15, borderWidth: hairlineWidth, borderColor: colors.hairline },
-  prompt: { ...typography.body, flex: 1, minHeight: 44, maxHeight: 116, lineHeight: 20, paddingHorizontal: 14, paddingVertical: 12, textAlignVertical: 'center', includeFontPadding: false },
+  input: { minHeight: 38, paddingVertical: 8, paddingHorizontal: 11, color: colors.ink, fontSize: 13.5, backgroundColor: colors.surface, borderRadius: 11, borderWidth: hairlineWidth, borderColor: colors.hairline },
+  prompt: { ...typography.body, flex: 1, minHeight: 34, maxHeight: 104, lineHeight: 18, paddingHorizontal: 12, paddingVertical: 8, textAlignVertical: 'center', includeFontPadding: false },
   messages: { maxHeight: 390, flexShrink: 1 },
   messageStack: { gap: 10, paddingBottom: 4 },
   message: { gap: 7 },

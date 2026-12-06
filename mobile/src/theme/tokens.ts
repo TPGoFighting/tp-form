@@ -31,8 +31,8 @@ export const colors = {
   legacyObsidianPressed: '#0F172A',
 } as const;
 
-export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
-export const radii = { sm: 10, md: 16, lg: 22, card: 20, dock: 32, sheet: 32, pill: 999 } as const;
+export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 22, xxl: 30 } as const;
+export const radii = { sm: 8, md: 12, lg: 16, card: 15, dock: 25, sheet: 24, pill: 999 } as const;
 
 export const motion = {
   pressScale: 0.97,
@@ -57,15 +57,15 @@ export const motion = {
 } as const;
 
 export const typography = StyleSheet.create({
-  body: { color: colors.ink, fontSize: 15 },
-  title: { color: colors.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.5, includeFontPadding: false },
-  secondary: { color: colors.secondary, fontSize: 13 },
+  body: { color: colors.ink, fontSize: 13.5, lineHeight: 19 },
+  title: { color: colors.ink, fontSize: 16.5, fontWeight: '600', letterSpacing: -0.35, includeFontPadding: false },
+  secondary: { color: colors.secondary, fontSize: 12, lineHeight: 17 },
   numbers: { fontVariant: ['tabular-nums'] },
 });
 
 export const shadows = StyleSheet.create({
-  ceramic: { boxShadow: '0px 4px 16px rgba(17,19,24,0.045), 0px 1px 2px rgba(17,19,24,0.03)' },
-  floating: { boxShadow: '0px 10px 28px rgba(17,19,24,0.08), 0px 2px 6px rgba(17,19,24,0.04)' },
+  ceramic: { boxShadow: '0px 2px 10px rgba(17,19,24,0.035), 0px 1px 2px rgba(17,19,24,0.025)' },
+  floating: { boxShadow: '0px 8px 22px rgba(17,19,24,0.07), 0px 2px 5px rgba(17,19,24,0.035)' },
 });
 
 export const targetSize = 44;

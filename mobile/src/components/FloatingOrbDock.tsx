@@ -33,7 +33,7 @@ type OrbProps = { state?: AiOrbState; onOpenAssistant: () => void };
 
 function DockScrollEdge({ bottom }: { bottom: number }) {
   return <LinearGradient pointerEvents="none" colors={['rgba(245,246,248,0)', 'rgba(245,246,248,0.88)', colors.stage]}
-    locations={[0, 0.55, 1]} style={[styles.scrollEdge, { height: bottom + 104 }]} />;
+    locations={[0, 0.55, 1]} style={[styles.scrollEdge, { height: bottom + 86 }]} />;
 }
 
 export function WorkspaceOrbDock({ state, onOpenAssistant, onSend, onCreate, disabled }: OrbProps & {
@@ -56,7 +56,7 @@ export function WorkspaceOrbDock({ state, onOpenAssistant, onSend, onCreate, dis
   const actionMotion = useAnimatedStyle(() => ({
     transform: [{ scale: 0.82 + 0.18 * actionProgress.get() }, { rotate: `${-35 * (1 - actionProgress.get())}deg` }],
   }));
-  const focus = useInputFocus(23, '#F2F3F6');
+  const focus = useInputFocus(18, '#F2F3F6');
   const previousSendable = useRef(sendable);
 
   useEffect(() => {
@@ -88,10 +88,10 @@ export function WorkspaceOrbDock({ state, onOpenAssistant, onSend, onCreate, dis
             />
             {focus.ring}
           </View>
-          <AiOrbAvatar diameter={46} state={state} onPress={onOpenAssistant} />
+          <AiOrbAvatar diameter={35} state={state} onPress={onOpenAssistant} />
           <IconCircleButton filled label={sendable ? '发送' : '新建'} disabled={sendable && disabled} onPress={sendable ? send : onCreate}>
             <Animated.View style={actionMotion}>
-              <Action size={20} color={sendable && disabled ? '#8E95A3' : colors.surface} />
+              <Action size={16} color={sendable && disabled ? '#8E95A3' : colors.surface} />
             </Animated.View>
           </IconCircleButton>
         </GlassCard>
@@ -154,7 +154,7 @@ export function StudioOrbDock({ state, onOpenAssistant, currentView, onView, onA
                   style={[styles.menuButton, currentView === id && styles.current]}
                   onPress={() => { setExpanded(false); void haptics.selection(); onView(id); }}
                 >
-                  <Icon size={17} strokeWidth={1.7} color={currentView === id ? colors.obsidian : colors.ink} />
+                  <Icon size={14} strokeWidth={1.7} color={currentView === id ? colors.obsidian : colors.ink} />
                   <Text style={[styles.menuText, currentView === id && styles.currentText]}>{label}</Text>
                   {currentView === id && <View style={styles.activeDot} />}
                 </PressScale>
@@ -164,24 +164,24 @@ export function StudioOrbDock({ state, onOpenAssistant, currentView, onView, onA
         )}
         <GlassCard radius={radii.dock} style={styles.studio}>
           <View style={styles.studioSide}>
-            <PressScale style={styles.studioButton} onPress={isCanvas ? onAddField : () => onView('canvas')}>
-              {isCanvas && <Plus size={16} color={colors.ink} />}
+            <PressScale style={styles.studioButton} hitSlop={{ top: 5, bottom: 5 }} onPress={isCanvas ? onAddField : () => onView('canvas')}>
+              {isCanvas && <Plus size={13.5} color={colors.ink} />}
               <Text numberOfLines={1} style={styles.dockText}>{isCanvas ? '题型' : '画布'}</Text>
             </PressScale>
-            <PressScale style={[styles.studioButton, expanded && styles.current]} accessibilityState={{ expanded }} onPress={() => { setExpanded(!expanded); void haptics.selection(); }}>
+            <PressScale style={[styles.studioButton, expanded && styles.current]} hitSlop={{ top: 5, bottom: 5 }} accessibilityState={{ expanded }} onPress={() => { setExpanded(!expanded); void haptics.selection(); }}>
               <Text numberOfLines={1} style={styles.dockText}>{currentLabel}</Text>
-              <Animated.View style={chevronMotion}><ChevronDown size={14} strokeWidth={1.7} color={colors.ink} /></Animated.View>
+              <Animated.View style={chevronMotion}><ChevronDown size={12.5} strokeWidth={1.7} color={colors.ink} /></Animated.View>
             </PressScale>
           </View>
-          <AiOrbAvatar diameter={46} state={state} onPress={onOpenAssistant} />
+          <AiOrbAvatar diameter={35} state={state} onPress={onOpenAssistant} />
           <View style={styles.studioSide}>
-            <PressScale accessibilityLabel="预览" style={styles.studioButton} onPress={onPreview}>
-              <Eye size={16} color={colors.ink} />
+            <PressScale accessibilityLabel="预览" hitSlop={{ top: 5, bottom: 5 }} style={styles.studioButton} onPress={onPreview}>
+              <Eye size={13.5} color={colors.ink} />
               <Text numberOfLines={1} style={styles.dockText}>预览</Text>
             </PressScale>
-            <PressScale accessibilityLabel={isPublish ? '发布' : '打开发布页'} disabled={isPublish} dimWhenDisabled={false}
+            <PressScale accessibilityLabel={isPublish ? '发布' : '打开发布页'} hitSlop={{ top: 5, bottom: 5 }} disabled={isPublish} dimWhenDisabled={false}
               style={[styles.studioButton, isPublish ? styles.current : styles.publish]} onPress={() => onView('publish')}>
-              <Send size={14} strokeWidth={1.7} color={isPublish ? colors.muted : colors.surface} />
+              <Send size={12} strokeWidth={1.7} color={isPublish ? colors.muted : colors.surface} />
               <Text numberOfLines={1} style={[styles.dockText, isPublish ? styles.publishMuted : styles.publishText]}>发布</Text>
             </PressScale>
           </View>
@@ -194,22 +194,22 @@ export function StudioOrbDock({ state, onOpenAssistant, currentView, onView, onA
 const styles = StyleSheet.create({
   scrollEdge: { position: 'absolute', bottom: 0, left: 0, right: 0, zIndex: 9 },
   menuDismiss: { ...StyleSheet.absoluteFillObject, zIndex: 9 },
-  position: { position: 'absolute', left: 10, right: 10, zIndex: 10, alignItems: 'center', gap: 8 },
-  workspace: { maxWidth: 510, width: '100%', minHeight: 62, paddingVertical: 7, paddingHorizontal: 8, flexDirection: 'row', alignItems: 'center', gap: 9 },
+  position: { position: 'absolute', left: 20, right: 20, zIndex: 10, alignItems: 'center', gap: 8 },
+  workspace: { maxWidth: 420, width: '100%', minHeight: 48, paddingVertical: 5, paddingHorizontal: 6, flexDirection: 'row', alignItems: 'center', gap: 8 },
   promptField: { flex: 1, minWidth: 0 },
-  prompt: { minHeight: 44, paddingHorizontal: 13, paddingVertical: 0, color: colors.ink, fontSize: 14, fontWeight: '500', includeFontPadding: false, borderRadius: 23, borderCurve: 'continuous', borderWidth: hairlineWidth, borderColor: 'rgba(17,19,24,0.06)' },
-  studio: { maxWidth: 510, width: '100%', minHeight: 62, padding: 6, flexDirection: 'row', gap: 5, alignItems: 'center' },
+  prompt: { minHeight: 36, paddingHorizontal: 12, paddingVertical: 0, color: colors.ink, fontSize: 13, fontWeight: '400', includeFontPadding: false, borderRadius: 18, borderCurve: 'continuous', borderWidth: hairlineWidth, borderColor: 'rgba(17,19,24,0.06)' },
+  studio: { maxWidth: 420, width: '100%', minHeight: 48, padding: 5, flexDirection: 'row', gap: 4, alignItems: 'center' },
   studioSide: { flex: 1, flexDirection: 'row', gap: 2, justifyContent: 'space-between' },
-  studioButton: { flex: 1, minWidth: 0, minHeight: 42, alignItems: 'center', justifyContent: 'center', flexDirection: 'row',
-    flexWrap: 'nowrap', columnGap: 3, borderRadius: 24, borderCurve: 'continuous' },
-  dockText: { flexShrink: 1, fontSize: 12, fontWeight: '600', color: colors.ink, includeFontPadding: false, textAlignVertical: 'center', textAlign: 'center' },
+  studioButton: { flex: 1, minWidth: 0, minHeight: 34, alignItems: 'center', justifyContent: 'center', flexDirection: 'row',
+    flexWrap: 'nowrap', columnGap: 3, borderRadius: 17, borderCurve: 'continuous' },
+  dockText: { flexShrink: 1, fontSize: 11.5, fontWeight: '500', color: colors.ink, includeFontPadding: false, textAlignVertical: 'center', textAlign: 'center' },
   publish: { backgroundColor: colors.obsidian },
   publishMuted: { color: colors.muted },
-  publishText: { color: colors.surface },
-  menuPosition: { width: '100%', maxWidth: 338 },
-  menu: { padding: 8, flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-  menuButton: { flexBasis: '48%', flexGrow: 1, paddingHorizontal: 9, gap: 8, borderRadius: 13, borderWidth: hairlineWidth, borderColor: 'transparent', flexDirection: 'row', justifyContent: 'flex-start' },
-  menuText: { ...typography.body, fontSize: 13, fontWeight: '600', includeFontPadding: false, flexShrink: 1 },
+  publishText: { color: colors.surface, fontWeight: '600' },
+  menuPosition: { width: '100%', maxWidth: 306 },
+  menu: { padding: 6, flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  menuButton: { flexBasis: '48%', flexGrow: 1, minHeight: 34, paddingHorizontal: 8, gap: 7, borderRadius: 10, borderWidth: hairlineWidth, borderColor: 'transparent', flexDirection: 'row', justifyContent: 'flex-start' },
+  menuText: { ...typography.body, fontSize: 12, fontWeight: '500', includeFontPadding: false, flexShrink: 1 },
   current: { backgroundColor: colors.chipWash },
   currentText: { color: colors.obsidian },
   activeDot: { marginLeft: 'auto', width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.sapphire },

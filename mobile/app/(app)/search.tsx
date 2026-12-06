@@ -27,10 +27,10 @@ export default function SearchScreen() {
         <View style={styles.page}>
           <View style={styles.header}>
             <View style={[styles.search, focus.surface]}>
-              <Search size={19} strokeWidth={1.7} color={colors.ink} />
+              <Search size={15} strokeWidth={1.7} color={colors.muted} />
               <TextInput autoFocus accessibilityLabel="搜索表单" placeholder="搜索表单" placeholderTextColor={colors.muted}
                 style={styles.input} onFocus={focus.onFocus} onBlur={focus.onBlur} value={query} onChangeText={setQuery} returnKeyType="search" />
-              {query ? <IconCircleButton label="清空搜索" style={styles.clear} onPress={() => setQuery('')}><X size={17} color={colors.secondary} strokeWidth={1.7} /></IconCircleButton> : null}
+              {query ? <IconCircleButton label="清空搜索" style={styles.clear} onPress={() => setQuery('')}><X size={14} color={colors.secondary} strokeWidth={1.7} /></IconCircleButton> : null}
               {focus.ring}
             </View>
             <PillButton label="取消" onPress={() => router.canGoBack() ? router.back() : router.replace('/(app)')} />

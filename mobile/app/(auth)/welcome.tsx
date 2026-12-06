@@ -29,16 +29,16 @@ export default function Welcome() {
             <FadeRise delay={60}><Text accessibilityRole="header" style={styles.headline}>对话即表单</Text></FadeRise>
             <View style={styles.artwork}>
               <FadeRise delay={120} style={styles.primary}>
-                <GlassCard radius={28} style={styles.imageFrame}>
+                <GlassCard radius={22} style={styles.imageFrame}>
                   <Image source={brandImages.welcomeHeroPrimary} style={styles.primaryImage} contentFit="cover" />
                 </GlassCard>
               </FadeRise>
               <FadeRise delay={185} style={styles.secondary}>
-                <GlassCard radius={23} style={styles.imageFrame}>
+                <GlassCard radius={18} style={styles.imageFrame}>
                   <Image source={brandImages.welcomeHeroSecondary} style={styles.secondaryImage} contentFit="cover" />
                 </GlassCard>
               </FadeRise>
-              <FadeRise delay={240} style={styles.orb}><AiOrbAvatar size="lg" /></FadeRise>
+              <FadeRise delay={240} style={styles.orb}><AiOrbAvatar diameter={52} /></FadeRise>
             </View>
             <FadeRise delay={290} style={styles.chipsFrame}>
               <ScrollView horizontal style={styles.chipsScroll} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
@@ -60,25 +60,25 @@ export default function Welcome() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  page: { flexGrow: 1, alignSelf: 'center', width: '100%', maxWidth: 560, paddingHorizontal: 22, paddingVertical: 16, gap: 26 },
+  page: { flexGrow: 1, alignSelf: 'center', width: '100%', maxWidth: 520, paddingHorizontal: 26, paddingVertical: 20, gap: 24 },
   bar: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  wordmark: { ...typography.body, fontWeight: '800' },
-  online: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 5, backgroundColor: 'rgba(255,255,255,0.84)', borderRadius: 999, borderCurve: 'continuous', borderWidth: hairlineWidth, borderColor: colors.hairline },
-  dot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.published },
-  status: { color: colors.secondary, fontSize: 12, fontWeight: '600', includeFontPadding: false },
-  hero: { flexGrow: 1, justifyContent: 'center', gap: 26 },
-  headline: { color: colors.ink, fontSize: 38, fontWeight: '800', letterSpacing: -1, lineHeight: 46, includeFontPadding: false },
-  artwork: { paddingBottom: 18 },
-  primary: { width: '81%' },
-  imageFrame: { padding: 4 },
-  primaryImage: { aspectRatio: 1.04, borderRadius: 23 },
-  secondary: { width: '37%', position: 'absolute', right: 0, bottom: 24 },
-  secondaryImage: { aspectRatio: 0.76, borderRadius: 18 },
-  orb: { position: 'absolute', bottom: 0, right: '24%' },
-  chipsFrame: { marginHorizontal: -22 },
+  wordmark: { fontSize: 14, color: colors.ink, fontWeight: '700', letterSpacing: -0.2, includeFontPadding: false },
+  online: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 8, paddingVertical: 3.5, backgroundColor: 'rgba(255,255,255,0.84)', borderRadius: 999, borderCurve: 'continuous', borderWidth: hairlineWidth, borderColor: colors.hairline },
+  dot: { width: 4.5, height: 4.5, borderRadius: 2.25, backgroundColor: colors.published },
+  status: { color: colors.secondary, fontSize: 11, fontWeight: '500', includeFontPadding: false },
+  hero: { flexGrow: 1, justifyContent: 'center', gap: 28 },
+  headline: { color: colors.ink, fontSize: 30, fontWeight: '700', letterSpacing: -0.8, lineHeight: 37, includeFontPadding: false },
+  artwork: { paddingBottom: 14, paddingHorizontal: 4 },
+  primary: { width: '74%' },
+  imageFrame: { padding: 3 },
+  primaryImage: { aspectRatio: 1.06, borderRadius: 19 },
+  secondary: { width: '34%', position: 'absolute', right: 4, bottom: 20 },
+  secondaryImage: { aspectRatio: 0.78, borderRadius: 15 },
+  orb: { position: 'absolute', bottom: 0, right: '25%' },
+  chipsFrame: { marginHorizontal: -26 },
   chipsScroll: { flexGrow: 0, flexShrink: 0 },
-  chipsFade: { position: 'absolute', top: 0, bottom: 0, right: 0, width: 22 },
-  chips: { gap: 8, paddingHorizontal: 22, paddingVertical: 2, alignItems: 'center' },
-  actions: { flexDirection: 'row', gap: 10 },
-  cta: { flex: 1, minHeight: 52 },
+  chipsFade: { position: 'absolute', top: 0, bottom: 0, right: 0, width: 28 },
+  chips: { gap: 7, paddingHorizontal: 26, paddingVertical: 2, alignItems: 'center' },
+  actions: { flexDirection: 'row', gap: 10, paddingBottom: 4 },
+  cta: { flex: 1, minHeight: 42 },
 });

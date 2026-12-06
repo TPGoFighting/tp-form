@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { haptics } from '../lib/haptics';
 import { useToastStore } from '../stores/toastStore';
-import { colors, hairlineWidth, motion, radii, shadows, spacing, targetSize, typography } from '../theme/tokens';
+import { colors, hairlineWidth, motion, radii, shadows, spacing, typography } from '../theme/tokens';
 
 type CardProps = { children?: ReactNode; style?: StyleProp<ViewStyle> };
 
@@ -105,7 +105,7 @@ const pillColors: Record<PillTone, { background: string; ink: string; border: st
   danger: { background: colors.dangerWash, ink: colors.danger, border: colors.dangerWash },
 };
 
-export function PillButton({ label, icon, trailingIcon, tone = 'neutral', selected, style, disabled, ...props }: PressScaleProps & {
+export function PillButton({ label, icon, trailingIcon, tone = 'neutral', selected, style, disabled, hitSlop, ...props }: PressScaleProps & {
   label: string; icon?: ReactNode; trailingIcon?: ReactNode; tone?: PillTone; selected?: boolean;
 }) {
   const disabledPrimary = Boolean(disabled && tone === 'primary');
@@ -113,6 +113,7 @@ export function PillButton({ label, icon, trailingIcon, tone = 'neutral', select
   return (
     <PressScale
       accessibilityState={selected === undefined ? undefined : { selected }}
+      hitSlop={hitSlop ?? { top: 6, bottom: 6, left: 2, right: 2 }}
       {...props}
       disabled={disabled}
       dimWhenDisabled={!disabledPrimary}
@@ -120,18 +121,19 @@ export function PillButton({ label, icon, trailingIcon, tone = 'neutral', select
         disabledPrimary && { backgroundColor: palette.background, borderColor: palette.border }]}
     >
       {icon}
-      <Text style={[styles.pillLabel, { color: palette.ink }]}>{label}</Text>
+      <Text style={[styles.pillLabel, tone === 'primary' && styles.pillLabelPrimary, { color: palette.ink }]}>{label}</Text>
       {trailingIcon}
     </PressScale>
   );
 }
 
-export function AppSwitch({ disabled, inverse, ...props }: Omit<SwitchProps, 'thumbColor' | 'trackColor' | 'ios_backgroundColor'> & { inverse?: boolean }) {
+export function AppSwitch({ disabled, inverse, style, ...props }: Omit<SwitchProps, 'thumbColor' | 'trackColor' | 'ios_backgroundColor'> & { inverse?: boolean }) {
   const thumb = colors.surface;
   const webProps = Platform.OS === 'web' ? ({ activeThumbColor: thumb } as Record<string, unknown>) : undefined;
   const falseTrack = inverse ? 'rgba(255,255,255,0.24)' : '#D4D7DF';
   const trueTrack = inverse ? colors.sapphireLight : colors.obsidian;
   return <Switch {...props} {...webProps} disabled={disabled} thumbColor={thumb}
+    style={[styles.switchScale, style]}
     ios_backgroundColor={falseTrack} trackColor={{ false: falseTrack, true: trueTrack }} />;
 }
 
@@ -168,7 +170,7 @@ export function SegmentedControl<T extends string>({ options, value, onChange, d
     )}
     {options.map(([key, label]) => <PressScale key={key} accessibilityRole="tab"
       accessibilityState={{ selected: key === value }} disabled={key === disabledValue}
-      hitSlop={compact ? { top: 5, bottom: 5 } : undefined}
+      hitSlop={compact ? { top: 8, bottom: 8 } : { top: 6, bottom: 6 }}
       style={[styles.segment, compact && styles.compactSegment]} onPress={() => {
         if (key !== value) void haptics.selection();
         onChange(key);
@@ -256,7 +258,7 @@ export function SectionHeader({ title, action }: { title: string; action?: React
   );
 }
 
-export function IconCircleButton({ label, children, filled, glass, style, disabled, dimWhenDisabled, ...props }: PressScaleProps & {
+export function IconCircleButton({ label, children, filled, glass, style, disabled, dimWhenDisabled, hitSlop, ...props }: PressScaleProps & {
   label: string; filled?: boolean; glass?: boolean;
 }) {
   const disabledFilled = Boolean(filled && disabled);
@@ -265,6 +267,7 @@ export function IconCircleButton({ label, children, filled, glass, style, disabl
       accessibilityLabel={label}
       disabled={disabled}
       dimWhenDisabled={disabledFilled ? false : dimWhenDisabled}
+      hitSlop={hitSlop ?? 5}
       {...props}
       style={[styles.iconButton, glass && [styles.iconGlass, shadows.floating], filled && styles.iconFilled, style, disabledFilled && styles.iconFilledDisabled]}
     >
@@ -392,8 +395,8 @@ export function AppModalSheet({ visible, onClose, title, headerAction, children,
                   <View style={styles.sheetHeader}>
                     {title ? <Text accessibilityRole="header" style={[typography.title, styles.sheetTitle]}>{title}</Text> : <View style={styles.sheetTitle} />}
                     {headerAction}
-                    <IconCircleButton label="关闭" onPress={close} style={styles.sheetClose} hitSlop={6}>
-                      <X size={16} color={colors.secondary} />
+                    <IconCircleButton label="关闭" onPress={close} style={styles.sheetClose} hitSlop={8}>
+                      <X size={14} color={colors.secondary} />
                     </IconCircleButton>
                   </View>
                 </View>
@@ -481,54 +484,56 @@ function ToastMessage({ toast, dismiss, reduced }: {
 
 const styles = StyleSheet.create({
   stage: { flex: 1, backgroundColor: colors.stage },
-  target: { minWidth: targetSize, minHeight: targetSize, alignItems: 'center', justifyContent: 'center' },
+  target: { alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.42 },
-  glass: { position: 'relative', zIndex: 0, borderCurve: 'continuous', padding: spacing.lg },
+  glass: { position: 'relative', zIndex: 0, borderCurve: 'continuous', padding: 14 },
   glassDecoration: Platform.OS === 'web' ? { zIndex: -1 } : {},
   glassRim: { borderCurve: 'continuous', borderWidth: hairlineWidth, borderTopWidth: 1, borderColor: 'rgba(17,19,24,0.08)', borderTopColor: 'rgba(255,255,255,0.96)' },
   blur: { overflow: 'hidden', borderCurve: 'continuous' },
-  ceramic: { borderWidth: hairlineWidth, borderColor: colors.hairline, padding: spacing.lg, borderRadius: radii.lg, borderCurve: 'continuous', backgroundColor: colors.surface },
-  pill: { paddingHorizontal: 13, paddingVertical: 7, flexDirection: 'row', flexShrink: 1, gap: 6, borderRadius: radii.pill, borderCurve: 'continuous', borderWidth: hairlineWidth },
-  pillLabel: { fontSize: 14, fontWeight: '600', fontVariant: ['tabular-nums'], includeFontPadding: false, flexShrink: 1 },
-  segmented: { flexDirection: 'row', padding: 3, borderRadius: radii.pill, borderCurve: 'continuous', backgroundColor: 'rgba(17,19,24,0.06)' },
-  segment: { flex: 1, minWidth: 0, minHeight: 38, zIndex: 1, paddingHorizontal: 5, borderRadius: radii.pill, borderCurve: 'continuous' },
-  compactTrack: { backgroundColor: colors.chipWash, paddingVertical: 1 },
-  compactSegment: { minHeight: 34 },
-  compactLabel: { fontSize: 13 },
+  ceramic: { borderWidth: hairlineWidth, borderColor: colors.hairline, padding: 14, borderRadius: radii.lg, borderCurve: 'continuous', backgroundColor: colors.surface },
+  pill: { minHeight: 31, paddingHorizontal: 11, paddingVertical: 5, flexDirection: 'row', flexShrink: 1, gap: 5, borderRadius: radii.pill, borderCurve: 'continuous', borderWidth: hairlineWidth },
+  pillLabel: { fontSize: 12.5, fontWeight: '500', fontVariant: ['tabular-nums'], includeFontPadding: false, flexShrink: 1 },
+  pillLabelPrimary: { fontWeight: '600' },
+  switchScale: { transform: [{ scale: 0.85 }] },
+  segmented: { flexDirection: 'row', padding: 3, borderRadius: radii.pill, borderCurve: 'continuous', backgroundColor: 'rgba(17,19,24,0.055)' },
+  segment: { flex: 1, minWidth: 0, minHeight: 28, zIndex: 1, paddingHorizontal: 5, borderRadius: radii.pill, borderCurve: 'continuous' },
+  compactTrack: { backgroundColor: colors.chipWash },
+  compactSegment: { minHeight: 25 },
+  compactLabel: { fontSize: 11.5 },
   activeSegment: { position: 'absolute', top: 3, bottom: 3, left: 3, borderRadius: radii.pill, borderCurve: 'continuous',
-    backgroundColor: colors.surface, boxShadow: '0px 2px 6px rgba(17,19,24,0.08)' },
+    backgroundColor: colors.surface, boxShadow: '0px 1px 4px rgba(17,19,24,0.08)' },
   shimmer: { backgroundColor: '#E9EBEF', borderRadius: radii.md, borderCurve: 'continuous' },
   focusRing: { ...StyleSheet.absoluteFillObject, borderWidth: 1.5, borderColor: colors.sapphire, borderCurve: 'continuous', zIndex: 1 },
-  segmentLabel: { color: colors.secondary, textAlign: 'center' },
-  activeSegmentLabel: { color: colors.ink },
-  badge: { borderRadius: radii.pill, borderCurve: 'continuous', paddingHorizontal: 9, paddingVertical: 5, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { height: 6, width: 6, borderRadius: 3 },
-  badgeText: { fontSize: 12, fontWeight: '600', includeFontPadding: false, fontVariant: ['tabular-nums'] },
-  section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
-  iconButton: { width: 44, height: 44, borderWidth: hairlineWidth, borderColor: colors.hairline, borderRadius: 22, borderCurve: 'continuous', backgroundColor: colors.surface },
+  segmentLabel: { color: colors.secondary, textAlign: 'center', fontWeight: '500' },
+  activeSegmentLabel: { color: colors.ink, fontWeight: '600' },
+  badge: { borderRadius: radii.pill, borderCurve: 'continuous', paddingHorizontal: 7, paddingVertical: 3, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4 },
+  dot: { height: 5, width: 5, borderRadius: 2.5 },
+  badgeText: { fontSize: 10.5, fontWeight: '600', includeFontPadding: false, fontVariant: ['tabular-nums'] },
+  section: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  iconButton: { width: 34, height: 34, borderWidth: hairlineWidth, borderColor: colors.hairline, borderRadius: 17, borderCurve: 'continuous', backgroundColor: colors.surface },
   iconFilled: { backgroundColor: colors.obsidian, borderColor: colors.obsidian },
   iconFilledDisabled: { backgroundColor: '#E2E5EB', borderColor: '#E2E5EB' },
-  iconGlass: { backgroundColor: Platform.OS === 'web' ? 'rgba(255,255,255,0.86)' : colors.glass,
+  iconGlass: { backgroundColor: Platform.OS === 'web' ? 'rgba(255,255,255,0.88)' : colors.glass,
     borderWidth: Platform.OS === 'web' ? hairlineWidth : 0, borderColor: colors.hairline },
   iconContent: { position: 'relative', zIndex: 1, alignItems: 'center', justifyContent: 'center' },
-  circleBlur: { zIndex: 0, ...StyleSheet.absoluteFillObject, borderRadius: 22, borderCurve: 'continuous', overflow: 'hidden' },
-  circleRim: { zIndex: 0, borderRadius: 22, borderTopColor: 'rgba(255,255,255,0.88)' },
+  circleBlur: { zIndex: 0, ...StyleSheet.absoluteFillObject, borderRadius: 17, borderCurve: 'continuous', overflow: 'hidden' },
+  circleRim: { zIndex: 0, borderRadius: 17, borderTopColor: 'rgba(255,255,255,0.88)' },
   modalRoot: { flex: 1 },
   backdrop: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.backdrop },
   sheetPosition: { flex: 1, justifyContent: 'flex-end', alignItems: 'center', paddingHorizontal: 0, paddingBottom: 0 },
   sheetFrame: { width: '100%', maxWidth: 620, flexShrink: 1 },
   sheet: { ...shadows.floating, flexShrink: 1, backgroundColor: colors.surface, borderTopLeftRadius: radii.sheet, borderTopRightRadius: radii.sheet,
     borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderCurve: 'continuous', borderTopWidth: 1, borderTopColor: 'rgba(17,19,24,0.06)' },
-  handleTarget: { height: 24, paddingTop: 7, alignItems: 'center' },
-  handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: 'rgba(17,19,24,0.16)' },
-  sheetHeader: { minHeight: 52, paddingHorizontal: 20, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sheetClose: { width: 32, height: 32, minWidth: 32, minHeight: 32, borderRadius: 16, borderWidth: 0, backgroundColor: 'rgba(17,19,24,0.06)' },
+  handleTarget: { height: 20, paddingTop: 7, alignItems: 'center' },
+  handle: { width: 32, height: 3.5, borderRadius: 2, backgroundColor: 'rgba(17,19,24,0.16)' },
+  sheetHeader: { minHeight: 42, paddingHorizontal: 20, paddingBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sheetClose: { width: 28, height: 28, borderRadius: 14, borderWidth: 0, backgroundColor: 'rgba(17,19,24,0.06)' },
   sheetTitle: { flex: 1 },
   sheetScroll: { flexShrink: 1 },
-  sheetContent: { flexShrink: 1, paddingHorizontal: 20, paddingBottom: 16, gap: 15 },
-  sheetFooter: { borderTopWidth: hairlineWidth, borderColor: colors.hairline, paddingHorizontal: 20, paddingTop: 12 },
-  toastPosition: { position: 'absolute', left: 16, right: 16, zIndex: 100, alignItems: 'center' },
-  toast: { paddingLeft: 14, paddingRight: 4, paddingVertical: 2, gap: 9, flexDirection: 'row', alignItems: 'center', maxWidth: 430 },
+  sheetContent: { flexShrink: 1, paddingHorizontal: 20, paddingBottom: 16, gap: 12 },
+  sheetFooter: { borderTopWidth: hairlineWidth, borderColor: colors.hairline, paddingHorizontal: 20, paddingTop: 10 },
+  toastPosition: { position: 'absolute', left: 20, right: 20, zIndex: 100, alignItems: 'center' },
+  toast: { paddingLeft: 12, paddingRight: 4, paddingVertical: 4, gap: 8, flexDirection: 'row', alignItems: 'center', maxWidth: 380 },
   toastText: { flexShrink: 1 },
-  toastClose: { borderWidth: 0, backgroundColor: 'transparent' },
+  toastClose: { borderWidth: 0, backgroundColor: 'transparent', width: 28, height: 28, borderRadius: 14 },
 });

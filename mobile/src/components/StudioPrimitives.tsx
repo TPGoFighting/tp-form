@@ -15,23 +15,23 @@ import { colors, typography } from '../theme/tokens';
 import { AppSwitch, IconCircleButton, PillButton, ScrollHairline, StageBackground } from './UiPrimitives';
 
 export const ui = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  card: { padding: 16, gap: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  card: { padding: 14, gap: 10 },
   body: { ...typography.body, ...typography.numbers },
   muted: { ...typography.secondary, ...typography.numbers },
   title: typography.title,
   input: {
-    minHeight: 44,
-    borderRadius: 12,
+    minHeight: 38,
+    borderRadius: 10,
     borderCurve: 'continuous',
     borderWidth: 1,
     borderColor: colors.iceBorder,
     backgroundColor: colors.surfaceSubtle,
     color: colors.ink,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    fontSize: 13.5,
     includeFontPadding: false,
   },
   dropdown: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
@@ -40,8 +40,8 @@ export const ui = StyleSheet.create({
 
 const styles = StyleSheet.create({
   inputLabel: {
-    fontSize: 12.5,
-    fontWeight: '600',
+    fontSize: 11.5,
+    fontWeight: '500',
     color: colors.secondary,
     paddingLeft: 2,
     includeFontPadding: false,
@@ -53,13 +53,14 @@ const styles = StyleSheet.create({
     borderColor: colors.sapphire,
     borderCurve: 'continuous',
   },
-  header: { minHeight: 48, paddingHorizontal: 16, paddingVertical: 6, gap: 8 },
+  header: { minHeight: 44, paddingHorizontal: 20, paddingVertical: 8, gap: 8 },
   scrollContent: {
-    padding: 16,
-    paddingBottom: 158,
+    paddingHorizontal: 20,
+    paddingTop: 10,
+    paddingBottom: 132,
     gap: 14,
     width: '100%',
-    maxWidth: 760,
+    maxWidth: 740,
     alignSelf: 'center',
   },
 });
@@ -88,7 +89,7 @@ export function Input({ label, style, onFocus, onBlur, ...props }: TextInputProp
   const focusOpacity = useSharedValue(0);
   const flat = StyleSheet.flatten(style);
   const hasCustomBg = Boolean(flat?.backgroundColor);
-  const radius = typeof flat?.borderRadius === 'number' ? flat.borderRadius : 12;
+  const radius = typeof flat?.borderRadius === 'number' ? flat.borderRadius : 10;
 
   const ringStyle = useAnimatedStyle(() => ({ opacity: focusOpacity.get() }));
 
@@ -122,7 +123,7 @@ export function Toggle({ label, value, onChange, inverse }: {
   label: string; value: boolean; onChange: (value: boolean) => void; inverse?: boolean;
 }) {
   return (
-    <View style={[ui.row, { minHeight: 44, justifyContent: 'space-between' }]}>
+    <View style={[ui.row, { minHeight: 38, justifyContent: 'space-between' }]}>
       <Text style={[ui.body, ui.fill, inverse && { color: colors.surface }]}>{label}</Text>
       <AppSwitch
         accessibilityLabel={label}
@@ -153,8 +154,8 @@ export function Choices<T extends string | number>({ label, options, value, onCh
   );
   if (!label) return pills;
   return (
-    <View style={{ gap: 7 }}>
-      <Text style={[typography.body, { fontWeight: '600' }]}>{label}</Text>
+    <View style={{ gap: 6 }}>
+      <Text style={[typography.secondary, { fontWeight: '600', color: colors.ink }]}>{label}</Text>
       {pills}
     </View>
   );
@@ -179,7 +180,7 @@ export function StudioScreen({ title, isRoot, formId, children, action, header, 
       <SafeAreaView edges={['top', 'left', 'right']} style={ui.fill}>
         <View style={[ui.row, styles.header]}>
           <IconCircleButton glass label="返回" onPress={() => router.replace(isRoot || !targetId ? '/(app)' : { pathname: '/studio/[id]', params: { id: targetId } })}>
-            <ChevronLeft size={22} color={colors.ink} />
+            <ChevronLeft size={17} strokeWidth={1.8} color={colors.ink} />
           </IconCircleButton>
           {header ?? <Text style={[ui.title, ui.fill, { minWidth: 0 }]} numberOfLines={1}>{title}</Text>}
           {action}

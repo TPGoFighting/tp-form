@@ -412,8 +412,8 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
   const isDarkStage = ([colors.obsidian, colors.obsidianPressed, colors.legacyObsidian, colors.legacyObsidianPressed] as readonly string[]).includes(bgUpper);
   const isDarkSurface = ([colors.obsidian, colors.obsidianPressed, colors.legacyObsidian, colors.legacyObsidianPressed] as readonly string[]).includes(surfaceUpper);
   const sizeOffset = schema?.theme?.fontScale === 'comfortable' ? 2 : schema?.theme?.fontScale === 'compact' ? -1 : 0;
-  const bodyStyle = [ui.body, { color: textColor, fontSize: 15 + sizeOffset }];
-  const questionStyle = [ui.title, { color: textColor, fontSize: 19 + sizeOffset }];
+  const bodyStyle = [ui.body, { color: textColor, fontSize: 13 + sizeOffset, lineHeight: 19 + sizeOffset }];
+  const questionStyle = [ui.title, { color: textColor, fontSize: 14.5 + sizeOffset, fontWeight: '600' as const }];
   const fieldTheme = { surface, textColor, accent, borderRadius: RADIUS_MAP[schema?.theme?.borderRadius ?? 'md'], bodyStyle, questionStyle };
   const surfaceCard = [ui.card, { backgroundColor: surface }];
   const cover = coverSource(schema?.cover);
@@ -431,7 +431,7 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
     <SafeAreaView style={[ui.fill, { backgroundColor: defaultBackground ? 'transparent' : background }]}>
       <ScrollView ref={scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scrollContent, isCard && styles.scrollContentCard]}>
         {preview && <View style={ui.row}>
-          <PillButton label="返回编辑" icon={<ChevronLeft size={17} color={colors.ink} />} onPress={() => router.canGoBack()
+          <PillButton label="返回编辑" icon={<ChevronLeft size={14} color={colors.ink} />} onPress={() => router.canGoBack()
             ? router.back() : router.replace({ pathname: '/studio/[id]', params: { id } })} />
           <View style={styles.previewBadge}>
             <View style={styles.previewDot} />
@@ -448,7 +448,7 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
             <CeramicCard style={surfaceCard}>
               {cover ? <Image source={cover} style={styles.coverImage} contentFit="cover" />
                 : schema.cover && ['solid', 'gradient'].includes(schema.cover.style) && <View style={[styles.coverFallback, { backgroundColor: accent }]} />}
-              <Text style={[questionStyle, styles.formTitle, { fontSize: 23 + sizeOffset, lineHeight: 30 + sizeOffset }]}>{pipe(schema.title)}</Text>
+              <Text style={[questionStyle, styles.formTitle, { fontSize: 19 + sizeOffset, lineHeight: 26 + sizeOffset, fontWeight: '700' }]}>{pipe(schema.title)}</Text>
               {!!schema.description && <Text style={bodyStyle}>{pipe(schema.description)}</Text>}
               {schema.settings?.showProgressBar !== false && schema.pages.length > 0 && (
                 <View style={styles.progressBlock}>
@@ -500,7 +500,7 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
             </StepTransition>
             <View style={ui.row}>
               {!!trail.length && <PillButton label="上一步" disabled={busy} onPress={back} />}
-              <PillButton style={ui.fill} label={busy ? '提交中…' : next ? '下一步' : pipe(schema.submitLabel || '提交')} tone="primary"
+              <PillButton style={[ui.fill, styles.submitBtn]} label={busy ? '提交中…' : next ? '下一步' : pipe(schema.submitLabel || '提交')} tone="primary"
                 disabled={busy || Boolean(uploading)} onPress={() => void advance()} />
             </View>
           </>}
@@ -511,38 +511,39 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
 }
 
 const styles = StyleSheet.create({
-  scrollContent: { width: '100%', maxWidth: 680, alignSelf: 'center', padding: 16, paddingTop: 16, paddingBottom: 48, gap: 14 },
-  scrollContentCard: { maxWidth: 520, paddingTop: 28 },
-  stepGroup: { gap: 14 },
+  scrollContent: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 20, paddingTop: 18, paddingBottom: 56, gap: 14 },
+  scrollContentCard: { maxWidth: 500, paddingTop: 28 },
+  stepGroup: { gap: 13 },
   previewBadge: {
-    minHeight: 32,
-    paddingHorizontal: 11,
+    minHeight: 27,
+    paddingHorizontal: 9,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(17,19,24,0.055)',
+    gap: 5,
+    backgroundColor: 'rgba(17,19,24,0.05)',
     borderRadius: 999,
     borderCurve: 'continuous',
   },
-  previewDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.sapphire },
-  previewBadgeText: { fontSize: 12.5, fontWeight: '600', color: colors.ink, includeFontPadding: false },
-  coverImage: { height: 136, borderRadius: 16, borderCurve: 'continuous' },
-  coverFallback: { height: 92, borderRadius: 16, borderCurve: 'continuous' },
-  formTitle: { letterSpacing: -0.8 },
-  progressBlock: { gap: 6 },
+  previewDot: { width: 4.5, height: 4.5, borderRadius: 2.25, backgroundColor: colors.sapphire },
+  previewBadgeText: { fontSize: 11, fontWeight: '500', color: colors.ink, includeFontPadding: false },
+  coverImage: { height: 108, borderRadius: 11, borderCurve: 'continuous' },
+  coverFallback: { height: 76, borderRadius: 11, borderCurve: 'continuous' },
+  formTitle: { letterSpacing: -0.5 },
+  progressBlock: { gap: 5 },
   progressCaption: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 11,
+    fontWeight: '500',
     color: colors.muted,
     fontVariant: ['tabular-nums'],
     includeFontPadding: false,
   },
-  progressTrack: { height: 4, backgroundColor: 'rgba(17,19,24,0.07)', borderRadius: 2, overflow: 'hidden' },
+  progressTrack: { height: 3, backgroundColor: 'rgba(17,19,24,0.07)', borderRadius: 1.5, overflow: 'hidden' },
   progressTrackDark: { backgroundColor: 'rgba(255,255,255,0.14)' },
-  progressFill: { width: '100%', height: 4, borderRadius: 2 },
-  pageHeader: { gap: 5 },
-  paragraphBlock: { paddingHorizontal: 4, paddingVertical: 2, gap: 4 },
-  paragraphText: { lineHeight: 22 },
+  progressFill: { width: '100%', height: 3, borderRadius: 1.5 },
+  pageHeader: { gap: 4, paddingTop: 4 },
+  paragraphBlock: { paddingHorizontal: 2, paddingVertical: 1, gap: 4 },
+  paragraphText: { fontSize: 12.5, lineHeight: 19 },
+  submitBtn: { minHeight: 40 },
   divider: { height: 1, backgroundColor: '#E6E8EC' },
   requiredMark: { color: 'rgba(220,38,38,0.55)' },
   errorCard: { borderColor: colors.danger },

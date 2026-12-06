@@ -100,7 +100,7 @@ export default function Templates() {
           <View style={styles.page}>
             <View style={styles.header}>
               <IconCircleButton label="返回" onPress={() => router.canGoBack() ? router.back() : router.replace('/(app)')}>
-                <ChevronLeft size={21} color={colors.ink} strokeWidth={1.7} />
+                <ChevronLeft size={17} color={colors.ink} strokeWidth={1.8} />
               </IconCircleButton>
               <Text accessibilityRole="header" style={[typography.title, styles.title]}>模板库</Text>
               {forms.length > 0 && (

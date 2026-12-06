@@ -163,7 +163,7 @@ function TactileOptionRow({
       >
         {selected && (kind === 'radio'
           ? <View style={styles.radioDot} />
-          : <Check size={13} color={colors.surface} strokeWidth={2.6} />)}
+          : <Check size={10.5} color={colors.surface} strokeWidth={2.6} />)}
       </View>
       <Text style={[bodyStyle, styles.optionText, selected && styles.optionTextSelected]}>{label}</Text>
     </PressScale>
@@ -406,20 +406,20 @@ export function PublicSelectSheet({ picker, payload, value, pipe, onSelect, onCl
 }
 
 const styles = StyleSheet.create({
-  stack: { gap: 8 },
+  stack: { gap: 6 },
   tabular: { fontVariant: ['tabular-nums'] },
   selectLabel: { flexShrink: 1, includeFontPadding: false },
   optionRow: {
     width: '100%',
-    minHeight: 46,
-    borderRadius: 14,
+    minHeight: 38,
+    borderRadius: 10,
     borderCurve: 'continuous',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
+    paddingHorizontal: 11,
+    paddingVertical: 8,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'flex-start',
-    gap: 11,
+    gap: 9,
   },
   optionRowLight: {
     backgroundColor: colors.surfaceSubtle,
@@ -442,26 +442,26 @@ const styles = StyleSheet.create({
     borderColor: colors.surface,
   },
   radioIndicator: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1.5,
+    width: 16,
+    height: 16,
+    borderRadius: 8,
+    borderWidth: 1.4,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,
   },
   radioDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 3.5,
+    width: 5.5,
+    height: 5.5,
+    borderRadius: 2.75,
     backgroundColor: colors.surface,
   },
   checkIndicator: {
-    width: 20,
-    height: 20,
-    borderRadius: 6,
+    width: 16,
+    height: 16,
+    borderRadius: 5,
     borderCurve: 'continuous',
-    borderWidth: 1.5,
+    borderWidth: 1.4,
     alignItems: 'center',
     justifyContent: 'center',
     flexShrink: 0,

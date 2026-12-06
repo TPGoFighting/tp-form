@@ -128,7 +128,7 @@ export default function PublishScreen() {
             <Text style={styles.sizeChipText}>750×1200</Text>
           </View>
         </View>
-        <PosterPreview ref={poster} schema={schema} origin={origin} shareUrl={posterUrl} width={Math.min(300, width - 66)} encrypted={devMode && schema.security.e2eeEnabled} />
+        <PosterPreview ref={poster} schema={schema} origin={origin} shareUrl={posterUrl} width={Math.min(254, width - 96)} encrypted={devMode && schema.security.e2eeEnabled} />
         <View style={styles.posterActions}>
           <PillButton style={ui.fill} label="保存海报" disabled={busy} onPress={() => void run(() => capture(false))} />
           <PillButton style={ui.fill} label="原生分享" disabled={busy} tone="primary" onPress={() => void run(async () => {
@@ -182,20 +182,20 @@ export default function PublishScreen() {
 
 const styles = StyleSheet.create({
   coverStrip: { marginHorizontal: -14, flexGrow: 0, flexShrink: 0 },
-  coverThumb: { width: 62, height: 62, borderRadius: 8, borderCurve: 'continuous' },
+  coverThumb: { width: 52, height: 52, borderRadius: 7, borderCurve: 'continuous' },
   posterHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch', gap: 8 },
   sizeChip: {
     backgroundColor: colors.chipWash,
     borderRadius: 999,
     borderCurve: 'continuous',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sizeChipText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 10.5,
+    fontWeight: '500',
     color: colors.secondary,
     fontVariant: ['tabular-nums'],
     includeFontPadding: false,

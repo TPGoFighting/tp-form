@@ -78,9 +78,9 @@ export function FieldPickerSheet({ visible, onClose, onSelect }: {
             {fields.map((type) => {
               const [name, Icon] = items[type];
               return (
-                <View key={type} style={{ width: columns === 3 ? '33.33%' : '50%', padding: 4 }}>
+                <View key={type} style={{ width: columns === 3 ? '33.33%' : '50%', padding: 3 }}>
                   <PressScale style={styles.cell} onPress={() => { void haptics.selection(); onSelect(type); onClose(); }}>
-                    <View style={styles.symbol}><Icon size={18} color={colors.ink} strokeWidth={1.7} /></View>
+                    <View style={styles.symbol}><Icon size={14} color={colors.ink} strokeWidth={1.7} /></View>
                     <Text style={styles.label}>{name}</Text>
                   </PressScale>
                 </View>
@@ -95,12 +95,12 @@ export function FieldPickerSheet({ visible, onClose, onSelect }: {
 
 const styles = StyleSheet.create({
   group: { gap: 4 },
-  groupTitle: { ...typography.secondary, fontWeight: '700', paddingLeft: 4 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },
+  groupTitle: { fontSize: 11, fontWeight: '600', color: colors.muted, paddingLeft: 3, includeFontPadding: false },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -3 },
   cell: {
-    flexDirection: 'row', justifyContent: 'flex-start', gap: 9, minHeight: 52, paddingHorizontal: 9,
-    backgroundColor: colors.surface, borderWidth: hairlineWidth, borderColor: colors.hairline, borderRadius: 13, borderCurve: 'continuous',
+    flexDirection: 'row', justifyContent: 'flex-start', gap: 8, minHeight: 40, paddingHorizontal: 8,
+    backgroundColor: colors.surface, borderWidth: hairlineWidth, borderColor: colors.hairline, borderRadius: 11, borderCurve: 'continuous',
   },
-  symbol: { width: 30, height: 30, borderRadius: 9, borderCurve: 'continuous', backgroundColor: '#F2F3F6', alignItems: 'center', justifyContent: 'center' },
-  label: { ...typography.body, fontWeight: '600', flexShrink: 1, includeFontPadding: false },
+  symbol: { width: 24, height: 24, borderRadius: 7, borderCurve: 'continuous', backgroundColor: '#F2F3F6', alignItems: 'center', justifyContent: 'center' },
+  label: { fontSize: 12.5, color: colors.ink, fontWeight: '500', flexShrink: 1, includeFontPadding: false },
 });

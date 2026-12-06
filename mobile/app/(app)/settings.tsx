@@ -176,7 +176,7 @@ export default function Settings() {
         <View style={styles.page}>
           <View style={styles.header}>
             <IconCircleButton label="返回" onPress={() => router.canGoBack() ? router.back() : router.replace('/(app)')}>
-              <ChevronLeft size={21} color={colors.ink} strokeWidth={1.7} />
+              <ChevronLeft size={17} color={colors.ink} strokeWidth={1.8} />
             </IconCircleButton>
             <Text accessibilityRole="header" style={typography.title}>设置</Text>
           </View>
@@ -197,7 +197,7 @@ export default function Settings() {
             <View style={styles.tiles}>
               <CeramicCard style={styles.tile}>
                 <View style={styles.tileTop}>
-                  <AiOrbAvatar size="sm" interactive={false} />
+                  <AiOrbAvatar diameter={24} interactive={false} />
                   <Text style={styles.tileTitle}>AI 助手</Text>
                 </View>
                 <View style={styles.tileBottom}>
@@ -207,17 +207,17 @@ export default function Settings() {
               </CeramicCard>
               <CeramicCard style={styles.tile}>
                 <View style={styles.tileTop}>
-                  <Database size={19} color={colors.ink} strokeWidth={1.7} />
+                  <Database size={15.5} color={colors.ink} strokeWidth={1.7} />
                   <Text style={styles.tileTitle}>离线缓存</Text>
                 </View>
                 <View style={styles.tileBottom}>
                   <Text style={styles.numeric}>{cacheSize}</Text>
-                  <PillButton label="清理" disabled={!offlineCache || clearing} onPress={() => void clearCache()} style={styles.clear} hitSlop={6} dimWhenDisabled={false} />
+                  <PillButton label="清理" disabled={!offlineCache || clearing} onPress={() => void clearCache()} style={styles.clear} hitSlop={8} dimWhenDisabled={false} />
                 </View>
               </CeramicCard>
               <CeramicCard style={styles.tile}>
                 <View style={styles.tileTop}>
-                  <BiometricIcon size={20} color={colors.ink} strokeWidth={1.7} />
+                  <BiometricIcon size={16} color={colors.ink} strokeWidth={1.7} />
                   <Text style={styles.tileTitle}>生物识别</Text>
                 </View>
                 <View style={styles.tileBottom}>
@@ -232,31 +232,31 @@ export default function Settings() {
               <CeramicCard style={[styles.tile, styles.pressTile]}>
                 <PressScale style={styles.trash} onPress={() => router.push('/(app)/trash')}>
                   <View style={styles.tileTop}>
-                    <Trash2 size={20} color={colors.ink} strokeWidth={1.7} />
+                    <Trash2 size={16} color={colors.ink} strokeWidth={1.7} />
                     <Text style={styles.tileTitle}>回收站</Text>
                   </View>
                   <View style={styles.tileBottom}>
                     <View style={styles.chip}><Text style={styles.count}>{trashForms.length}</Text></View>
-                    <ChevronRight size={18} color={colors.muted} strokeWidth={1.7} />
+                    <ChevronRight size={15} color={colors.muted} strokeWidth={1.7} />
                   </View>
                 </PressScale>
               </CeramicCard>
             </View>
             <CeramicCard style={styles.rowCard}>
               <PressScale style={styles.feedback} disabled={working} onPress={() => { setRating(0); setComment(''); setSheet('feedback'); }}>
-                <View style={styles.rowIcon}><MessageSquare size={19} color={colors.ink} strokeWidth={1.7} /></View>
+                <View style={styles.rowIcon}><MessageSquare size={15.5} color={colors.ink} strokeWidth={1.7} /></View>
                 <Text style={styles.rowTitle}>意见反馈</Text>
-                <ChevronRight size={18} color={colors.muted} strokeWidth={1.7} />
+                <ChevronRight size={15} color={colors.muted} strokeWidth={1.7} />
               </PressScale>
               <View style={styles.rowDivider} />
               <PressScale style={styles.feedback} disabled={working || otaBusy} onPress={() => void handleUpdatePress()}>
-                <View style={styles.rowIcon}><RefreshCw size={18} color={colors.ink} strokeWidth={1.7} /></View>
+                <View style={styles.rowIcon}><RefreshCw size={15} color={colors.ink} strokeWidth={1.7} /></View>
                 <Text style={styles.rowTitle}>{otaStatus === 'ready' ? '应用更新' : '检查更新'}</Text>
                 <View style={[styles.chip, styles.versionChip, otaStatus === 'ready' && styles.readyChip]}>
                   {otaStatus === 'native' && <View style={styles.nativeDot} />}
                   <Text style={[styles.versionText, otaStatus === 'ready' && styles.readyText]}>{otaBadgeLabel}</Text>
                 </View>
-                <ChevronRight size={18} color={colors.muted} strokeWidth={1.7} />
+                <ChevronRight size={15} color={colors.muted} strokeWidth={1.7} />
               </PressScale>
             </CeramicCard>
             <View style={styles.devRow}>
@@ -325,46 +325,46 @@ export default function Settings() {
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   page: { flex: 1, width: '100%', maxWidth: 590, alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, gap: 10 },
-  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 20, gap: 10 },
-  profile: { flexDirection: 'row', alignItems: 'center', padding: 13, gap: 10 },
-  avatar: { width: 48, height: 48, borderRadius: 24, borderCurve: 'continuous', backgroundColor: colors.obsidian, alignItems: 'center', justifyContent: 'center' },
-  initials: { color: colors.surface, fontSize: 17, fontWeight: '800', includeFontPadding: false },
-  identity: { flex: 1, minWidth: 0, gap: 3 },
-  chip: { backgroundColor: colors.chipWash, borderRadius: 999, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 5,
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 10, gap: 10 },
+  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 32, gap: 12 },
+  profile: { flexDirection: 'row', alignItems: 'center', padding: 13, gap: 11 },
+  avatar: { width: 38, height: 38, borderRadius: 19, borderCurve: 'continuous', backgroundColor: colors.obsidian, alignItems: 'center', justifyContent: 'center' },
+  initials: { color: colors.surface, fontSize: 13.5, fontWeight: '700', includeFontPadding: false },
+  identity: { flex: 1, minWidth: 0, gap: 2 },
+  chip: { backgroundColor: colors.chipWash, borderRadius: 999, borderCurve: 'continuous', paddingHorizontal: 8, paddingVertical: 3.5,
     alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center' },
-  role: { color: colors.secondary, fontSize: 10.5, letterSpacing: 0.6, fontWeight: '800', includeFontPadding: false },
-  workspace: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: 13 },
-  workspaceName: { ...typography.body, flex: 1, fontWeight: '700' },
-  count: { ...typography.numbers, color: colors.secondary, fontSize: 13, fontWeight: '700', includeFontPadding: false },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
-  tile: { flexBasis: '47%', flexGrow: 1, padding: 11, minHeight: 106, justifyContent: 'space-between', gap: 3, borderRadius: 18 },
-  tileTop: { flexDirection: 'row', alignItems: 'center', minHeight: 32, gap: 6 },
-  tileTitle: { ...typography.body, flexShrink: 1, fontWeight: '700' },
-  tileBottom: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: 4 },
-  numeric: { ...typography.secondary, ...typography.numbers },
-  clear: { minHeight: 32, paddingHorizontal: 9, borderWidth: 0, backgroundColor: colors.chipWash },
-  logout: { minHeight: 50, borderColor: 'rgba(220,38,38,0.16)' },
-  switchTarget: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
+  role: { color: colors.secondary, fontSize: 9.5, letterSpacing: 0.6, fontWeight: '700', includeFontPadding: false },
+  workspace: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 14, paddingVertical: 12 },
+  workspaceName: { ...typography.body, flex: 1, fontWeight: '600' },
+  count: { ...typography.numbers, color: colors.secondary, fontSize: 11.5, fontWeight: '600', includeFontPadding: false },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tile: { flexBasis: '46%', flexGrow: 1, padding: 12, minHeight: 84, justifyContent: 'space-between', gap: 6, borderRadius: 15 },
+  tileTop: { flexDirection: 'row', alignItems: 'center', minHeight: 24, gap: 6 },
+  tileTitle: { fontSize: 13, color: colors.ink, flexShrink: 1, fontWeight: '600', includeFontPadding: false },
+  tileBottom: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', minHeight: 30, gap: 4 },
+  numeric: { fontSize: 11.5, color: colors.muted, ...typography.numbers, includeFontPadding: false },
+  clear: { minHeight: 25, paddingHorizontal: 8, paddingVertical: 3, borderWidth: 0, backgroundColor: colors.chipWash },
+  logout: { minHeight: 40, borderColor: 'rgba(220,38,38,0.16)', marginTop: 4 },
+  switchTarget: { minHeight: 30, minWidth: 38, justifyContent: 'center', alignItems: 'flex-end' },
   pressTile: { padding: 0 },
-  trash: { flex: 1, alignItems: 'stretch', justifyContent: 'space-between', gap: 3, padding: 11, borderRadius: 18 },
-  rowCard: { padding: 0, overflow: 'hidden' },
-  rowDivider: { height: hairlineWidth, backgroundColor: colors.hairline, marginLeft: 47 },
-  feedback: { flexDirection: 'row', minHeight: 53, alignItems: 'center', paddingHorizontal: 13, gap: 8 },
-  rowIcon: { width: 26, alignItems: 'center' },
-  rowTitle: { ...typography.body, flex: 1, fontWeight: '700' },
-  versionChip: { alignSelf: 'center', paddingHorizontal: 9, paddingVertical: 4, flexDirection: 'row', gap: 5 },
-  nativeDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.sapphire },
+  trash: { flex: 1, alignItems: 'stretch', justifyContent: 'space-between', gap: 6, padding: 12, borderRadius: 15 },
+  rowCard: { padding: 0, overflow: 'hidden', borderRadius: 15 },
+  rowDivider: { height: hairlineWidth, backgroundColor: colors.hairline, marginLeft: 44 },
+  feedback: { flexDirection: 'row', minHeight: 45, alignItems: 'center', paddingHorizontal: 14, gap: 8 },
+  rowIcon: { width: 22, alignItems: 'center' },
+  rowTitle: { fontSize: 13.5, color: colors.ink, flex: 1, fontWeight: '500', includeFontPadding: false },
+  versionChip: { alignSelf: 'center', paddingHorizontal: 7, paddingVertical: 2.5, flexDirection: 'row', gap: 4 },
+  nativeDot: { width: 4.5, height: 4.5, borderRadius: 2.25, backgroundColor: colors.sapphire },
   readyChip: { backgroundColor: '#ECFDF5' },
-  versionText: { ...typography.numbers, color: colors.secondary, fontSize: 12, fontWeight: '600', includeFontPadding: false },
+  versionText: { ...typography.numbers, color: colors.secondary, fontSize: 11, fontWeight: '500', includeFontPadding: false },
   readyText: { color: '#059669' },
-  devRow: { minHeight: 55, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12,
-    borderWidth: hairlineWidth, borderColor: 'rgba(17,19,24,0.09)', backgroundColor: 'rgba(255,255,255,0.68)', borderCurve: 'continuous', borderRadius: 17 },
-  devTitle: { ...typography.secondary, fontWeight: '600' },
-  devCard: { padding: 11, gap: 9, borderRadius: 17, borderColor: 'rgba(17,19,24,0.09)', backgroundColor: 'rgba(255,255,255,0.68)', borderWidth: hairlineWidth, borderCurve: 'continuous' },
-  input: { minHeight: 48, paddingHorizontal: 10, borderRadius: 13, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surface, ...typography.body },
-  comment: { minHeight: 96, textAlignVertical: 'top', paddingVertical: 10 },
-  capability: { ...typography.secondary, color: colors.secondary, includeFontPadding: false },
+  devRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14,
+    borderWidth: hairlineWidth, borderColor: 'rgba(17,19,24,0.08)', backgroundColor: 'rgba(255,255,255,0.68)', borderCurve: 'continuous', borderRadius: 14 },
+  devTitle: { fontSize: 12.5, color: colors.secondary, fontWeight: '500', includeFontPadding: false },
+  devCard: { padding: 12, gap: 9, borderRadius: 14, borderColor: 'rgba(17,19,24,0.08)', backgroundColor: 'rgba(255,255,255,0.68)', borderWidth: hairlineWidth, borderCurve: 'continuous' },
+  input: { minHeight: 38, paddingHorizontal: 11, borderRadius: 10, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surface, ...typography.body },
+  comment: { minHeight: 84, textAlignVertical: 'top', paddingVertical: 8 },
+  capability: { fontSize: 11, color: colors.secondary, includeFontPadding: false },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   stars: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   error: { ...typography.secondary, color: colors.danger },

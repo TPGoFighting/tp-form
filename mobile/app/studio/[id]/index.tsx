@@ -132,15 +132,15 @@ export default function StudioCanvas() {
     </PressScale>}
     action={<>
       <SaveStatusPill conflict={Boolean(editor.conflict)} saving={editor.saving} dirty={editor.dirty} version={editor.version} onPress={() => void save()} />
-      <IconCircleButton label="撤销" disabled={!editor.undoStack.length} onPress={editor.undo}><Undo2 size={18} color={colors.ink} /></IconCircleButton>
-      <IconCircleButton label="重做" disabled={!editor.redoStack.length} onPress={editor.redo}><Redo2 size={18} color={colors.ink} /></IconCircleButton>
+      <IconCircleButton label="撤销" disabled={!editor.undoStack.length} onPress={editor.undo}><Undo2 size={14.5} color={colors.ink} /></IconCircleButton>
+      <IconCircleButton label="重做" disabled={!editor.redoStack.length} onPress={editor.redo}><Redo2 size={14.5} color={colors.ink} /></IconCircleButton>
     </>}>
     <View style={ui.row}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pageStrip} contentContainerStyle={styles.pageStripContent}>
         {schema.pages.map((item, i) => <PillButton key={item.id} label={`P${i + 1}`} selected={item.id === page?.id} tone={item.id === page?.id ? 'primary' : 'neutral'} onPress={() => { void haptics.selection(); editor.setActivePage(item.id); }} />)}
         <PillButton label="+ 页" onPress={addPage} />
       </ScrollView>
-      <IconCircleButton label="页面大纲" onPress={() => setOutline(true)}><ClipboardList size={19} color={colors.ink} /></IconCircleButton>
+      <IconCircleButton label="页面大纲" onPress={() => setOutline(true)}><ClipboardList size={15} color={colors.ink} /></IconCircleButton>
     </View>
     <CeramicCard style={ui.card}>
       {schema.cover && schema.cover.style !== 'none' && <PressScale accessibilityLabel="编辑封面" style={styles.coverPress} onPress={() => router.push({ pathname: '/studio/[id]/theme', params: { id } })}>
@@ -148,11 +148,11 @@ export default function StudioCanvas() {
       </PressScale>}
       <View style={styles.titleGroup}>
         <TextInput ref={titleInput} accessibilityLabel="表单标题" multiline numberOfLines={webRows} value={schema.title} placeholder="未命名表单" placeholderTextColor={colors.muted}
-          onContentSizeChange={Platform.OS === 'web' ? (e) => { setTitleHeight(Math.max(30, Math.ceil(e.nativeEvent.contentSize.height))); } : undefined}
+          onContentSizeChange={Platform.OS === 'web' ? (e) => { setTitleHeight(Math.max(25, Math.ceil(e.nativeEvent.contentSize.height))); } : undefined}
           onChangeText={(title) => editor.mutateSchema((draft) => { draft.title = title; })}
           style={[ui.title, styles.canvasTitle, Platform.OS === 'web' && titleHeight ? { height: titleHeight } : undefined]} />
         <TextInput accessibilityLabel="表单描述" multiline numberOfLines={webRows} value={schema.description} placeholder="添加描述" placeholderTextColor={colors.muted}
-          onContentSizeChange={Platform.OS === 'web' ? (e) => { setDescHeight(Math.max(20, Math.ceil(e.nativeEvent.contentSize.height))); } : undefined}
+          onContentSizeChange={Platform.OS === 'web' ? (e) => { setDescHeight(Math.max(18, Math.ceil(e.nativeEvent.contentSize.height))); } : undefined}
           onChangeText={(description) => editor.mutateSchema((draft) => { draft.description = description; })}
           style={[ui.muted, styles.description, Platform.OS === 'web' && descHeight ? { height: descHeight } : undefined]} />
       </View>
@@ -164,7 +164,7 @@ export default function StudioCanvas() {
           <PressScale style={styles.fieldPress} onPress={() => { void haptics.selection(); editor.selectField(field.id); setInspector(true); }}>
             <View style={styles.fieldHeaderRow}>
               <View style={styles.fieldLeadMeta}>
-                <Icon size={16} color={active ? colors.sapphire : colors.muted} strokeWidth={1.7} />
+                <Icon size={13.5} color={active ? colors.sapphire : colors.muted} strokeWidth={1.7} />
                 <Text style={styles.fieldIndex}>{i + 1}</Text>
               </View>
               <Text style={[ui.body, ui.fill, styles.fieldLabel]}>{field.label}{field.required && <Text style={styles.requiredMark}> *</Text>}</Text>
@@ -198,57 +198,57 @@ export default function StudioCanvas() {
 const styles = StyleSheet.create({
   headerTitleButton: { flex: 1, minWidth: 0, alignItems: 'stretch' },
   headerTitle: { ...ui.title, fontSize: 17 },
-  savePill: { paddingHorizontal: 10, minWidth: 0 },
+  savePill: { minHeight: 28, paddingHorizontal: 8, paddingVertical: 3, minWidth: 0 },
   saveDot: { width: 5, height: 5, borderRadius: 2.5 },
   pageStrip: { flex: 1, flexShrink: 1 },
-  pageStripContent: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pageStripContent: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   coverPress: { width: '100%', alignItems: 'stretch' },
-  coverImage: { width: '100%', height: 140, borderRadius: 16, borderCurve: 'continuous' },
-  titleGroup: { gap: 6 },
-  canvasTitle: { fontSize: 24, lineHeight: 30, letterSpacing: -0.7, paddingTop: 0, paddingBottom: 0, includeFontPadding: false },
-  description: { fontSize: 14, lineHeight: 20, paddingTop: 0, paddingBottom: 0, includeFontPadding: false },
+  coverImage: { width: '100%', height: 112, borderRadius: 11, borderCurve: 'continuous' },
+  titleGroup: { gap: 4, paddingVertical: 2 },
+  canvasTitle: { fontSize: 19, lineHeight: 25, fontWeight: '700', letterSpacing: -0.5, paddingTop: 0, paddingBottom: 0, includeFontPadding: false },
+  description: { fontSize: 12.5, lineHeight: 18, paddingTop: 0, paddingBottom: 0, includeFontPadding: false },
   fieldModule: {
     position: 'relative',
     backgroundColor: '#F8F9FB',
     borderWidth: 1,
     borderColor: '#EAECEF',
-    borderRadius: 16,
+    borderRadius: 12,
     borderCurve: 'continuous',
-    padding: 14,
-    gap: 10,
+    padding: 11,
+    gap: 7,
     boxShadow: 'none',
   },
   fieldModuleActive: {
     backgroundColor: '#FFFFFF',
     borderColor: 'transparent',
-    boxShadow: '0px 3px 10px rgba(17,19,24,0.05)',
+    boxShadow: '0px 2px 8px rgba(17,19,24,0.045)',
   },
   fieldActiveRing: {
     ...StyleSheet.absoluteFillObject,
-    borderRadius: 16,
+    borderRadius: 12,
     borderCurve: 'continuous',
     borderWidth: 1.5,
     borderColor: 'rgba(37,99,235,0.62)',
   },
-  fieldPress: { width: '100%', alignItems: 'stretch', gap: 10, minHeight: 44 },
-  fieldHeaderRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  fieldLeadMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
-  fieldIndex: { ...ui.muted, fontSize: 12.5, fontWeight: '600', includeFontPadding: false },
-  fieldLabel: { lineHeight: 21 },
+  fieldPress: { width: '100%', alignItems: 'stretch', gap: 7, minHeight: 34 },
+  fieldHeaderRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 7 },
+  fieldLeadMeta: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2.5 },
+  fieldIndex: { fontSize: 11, color: colors.muted, fontWeight: '600', includeFontPadding: false },
+  fieldLabel: { fontSize: 13, lineHeight: 18.5 },
   requiredMark: { color: 'rgba(220,38,38,0.6)' },
   fieldBadge: {
     marginTop: 1,
     backgroundColor: colors.chipWash,
     borderRadius: 999,
     borderCurve: 'continuous',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeLabel: { fontSize: 12, fontWeight: '600', color: colors.secondary, includeFontPadding: false },
-  previewInput: { backgroundColor: colors.surface, borderColor: '#E6E8EC', justifyContent: 'center' },
-  placeholderText: { ...ui.body, color: colors.muted, includeFontPadding: false },
+  badgeLabel: { fontSize: 10.5, fontWeight: '500', color: colors.secondary, includeFontPadding: false },
+  previewInput: { minHeight: 34, paddingVertical: 6, backgroundColor: colors.surface, borderColor: '#E6E8EC', justifyContent: 'center' },
+  placeholderText: { fontSize: 12.5, color: colors.muted, includeFontPadding: false },
   signatureGlyph: { color: colors.muted, fontSize: 20, includeFontPadding: false },
   dividerLine: { height: 1, backgroundColor: '#E6E8EC' },
   dropdownLabel: { ...ui.body, color: colors.muted, flexShrink: 1, includeFontPadding: false },

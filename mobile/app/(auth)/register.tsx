@@ -18,10 +18,10 @@ export default function Register() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
-  const nameFocus = useInputFocus(16);
-  const workspaceFocus = useInputFocus(16);
-  const emailFocus = useInputFocus(16);
-  const passwordFocus = useInputFocus(16);
+  const nameFocus = useInputFocus(11);
+  const workspaceFocus = useInputFocus(11);
+  const emailFocus = useInputFocus(11);
+  const passwordFocus = useInputFocus(11);
   const [error, setError] = useState('');
   const checks = [
     { label: '6+ 位', met: password.length >= 6 },
@@ -51,7 +51,7 @@ export default function Register() {
           <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
             <View style={styles.row}>
               <IconCircleButton label="返回" onPress={() => router.canGoBack() ? router.back() : router.replace('/(auth)/welcome')}>
-                <ChevronLeft size={21} color={colors.ink} strokeWidth={1.7} />
+                <ChevronLeft size={17} color={colors.ink} strokeWidth={1.8} />
               </IconCircleButton>
               <Text accessibilityRole="header" style={typography.title}>创建账号</Text>
             </View>
@@ -86,7 +86,7 @@ export default function Register() {
                 <TextInput accessibilityLabel="密码" value={password} onChangeText={setPassword} autoCapitalize="none"
                   autoComplete="new-password" secureTextEntry={!visible} onSubmitEditing={() => void submit()} onFocus={passwordFocus.onFocus} onBlur={passwordFocus.onBlur} style={styles.passwordInput} />
                 <IconCircleButton label={visible ? '隐藏密码' : '显示密码'} style={styles.eye} onPress={() => setVisible(!visible)}>
-                  {visible ? <EyeOff size={18} color={colors.secondary} strokeWidth={1.7} /> : <Eye size={18} color={colors.secondary} strokeWidth={1.7} />}
+                  {visible ? <EyeOff size={15} color={colors.secondary} strokeWidth={1.7} /> : <Eye size={15} color={colors.secondary} strokeWidth={1.7} />}
                 </IconCircleButton>
                 {passwordFocus.ring}
               </View>
@@ -139,7 +139,7 @@ function PasswordCheck({ label, met }: { label: string; met: boolean }) {
   const pop = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   return (
     <View style={[styles.check, met && styles.met]}>
-      {met && <Animated.View style={pop}><Check size={12} color={colors.surface} /></Animated.View>}
+      {met && <Animated.View style={pop}><Check size={10.5} color={colors.surface} /></Animated.View>}
       <Text style={[styles.checkLabel, met && styles.metLabel]}>{label}</Text>
     </View>
   );
@@ -147,25 +147,25 @@ function PasswordCheck({ label, met }: { label: string; met: boolean }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  page: { alignSelf: 'center', width: '100%', maxWidth: 450, paddingHorizontal: 22, flexGrow: 1, justifyContent: 'center', paddingTop: 28, paddingBottom: 16, gap: 18 },
+  page: { alignSelf: 'center', width: '100%', maxWidth: 420, paddingHorizontal: 28, flexGrow: 1, justifyContent: 'center', paddingTop: 24, paddingBottom: 20, gap: 15 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  field: { gap: 6 },
+  field: { gap: 5 },
   column: { flex: 1, minWidth: 0 },
-  label: { ...typography.secondary, fontSize: 12.5, fontWeight: '600', paddingLeft: 2, includeFontPadding: false },
-  input: { minHeight: 50, borderRadius: 16, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surfaceSubtle, paddingHorizontal: 13, ...typography.body },
-  password: { flexDirection: 'row', alignItems: 'center', borderRadius: 16, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surfaceSubtle, borderCurve: 'continuous' },
-  passwordInput: { flex: 1, minHeight: 50, minWidth: 0, paddingHorizontal: 13, ...typography.body },
-  eye: { borderWidth: 0, backgroundColor: 'transparent', marginRight: 3 },
-  strength: { flexDirection: 'row', gap: 4, paddingVertical: 3 },
-  segment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: '#E4E6EC', overflow: 'hidden' },
-  filled: { ...StyleSheet.absoluteFillObject, borderRadius: 2, transformOrigin: 'left center' },
-  checks: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center' },
-  check: { flexDirection: 'row', gap: 4, backgroundColor: colors.chipWash, borderColor: colors.hairline, borderWidth: hairlineWidth, borderRadius: 999, borderCurve: 'continuous',
-    paddingHorizontal: 10, paddingVertical: 5, alignItems: 'center', justifyContent: 'center' },
-  checkLabel: { ...typography.secondary, ...typography.numbers, includeFontPadding: false },
+  label: { ...typography.secondary, fontSize: 11.5, fontWeight: '500', paddingLeft: 2, includeFontPadding: false },
+  input: { minHeight: 40, borderRadius: 11, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surfaceSubtle, paddingHorizontal: 12, ...typography.body },
+  password: { flexDirection: 'row', alignItems: 'center', borderRadius: 11, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surfaceSubtle, borderCurve: 'continuous' },
+  passwordInput: { flex: 1, minHeight: 40, minWidth: 0, paddingHorizontal: 12, ...typography.body },
+  eye: { borderWidth: 0, backgroundColor: 'transparent', marginRight: 2 },
+  strength: { flexDirection: 'row', gap: 4, paddingVertical: 2 },
+  segment: { flex: 1, height: 3, borderRadius: 1.5, backgroundColor: '#E4E6EC', overflow: 'hidden' },
+  filled: { ...StyleSheet.absoluteFillObject, borderRadius: 1.5, transformOrigin: 'left center' },
+  checks: { flexDirection: 'row', gap: 5, flexWrap: 'wrap', alignItems: 'center' },
+  check: { flexDirection: 'row', gap: 3.5, backgroundColor: colors.chipWash, borderColor: colors.hairline, borderWidth: hairlineWidth, borderRadius: 999, borderCurve: 'continuous',
+    paddingHorizontal: 8, paddingVertical: 3.5, alignItems: 'center', justifyContent: 'center' },
+  checkLabel: { fontSize: 11, color: colors.secondary, ...typography.numbers, includeFontPadding: false },
   met: { backgroundColor: colors.obsidian, borderColor: colors.obsidian },
   metLabel: { color: colors.surface },
-  error: { ...typography.secondary, alignSelf: 'flex-start', backgroundColor: colors.dangerWash, color: colors.danger, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7 },
-  cta: { minHeight: 52 },
+  error: { ...typography.secondary, alignSelf: 'flex-start', backgroundColor: colors.dangerWash, color: colors.danger, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
+  cta: { minHeight: 42 },
   link: { alignSelf: 'center', backgroundColor: 'transparent', borderColor: 'transparent' },
 });

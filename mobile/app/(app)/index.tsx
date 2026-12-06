@@ -65,7 +65,7 @@ function FormTile({ form, onOpen, onActions, entranceIndex }: {
           </Text>
         </View>
       </PressScale>
-      <IconCircleButton label="表单操作" style={styles.more} hitSlop={8} onPress={onActions}><MoreHorizontal strokeWidth={1.7} size={17} color={colors.ink} /></IconCircleButton>
+      <IconCircleButton label="表单操作" style={styles.more} hitSlop={10} onPress={onActions}><MoreHorizontal strokeWidth={1.7} size={13} color={colors.ink} /></IconCircleButton>
     </CeramicCard>
   );
   return firstIndex === undefined ? card : <FadeRise style={styles.flex} index={firstIndex}>{card}</FadeRise>;
@@ -203,9 +203,9 @@ export default function Workspace() {
                 <View style={styles.count}><Text style={styles.countLabel}>{forms.length}</Text></View>
               </View>
               <View style={styles.headerActions}>
-                <IconCircleButton glass label="搜索" onPress={() => router.push('/(app)/search')}><Search strokeWidth={1.7} size={19} color={colors.ink} /></IconCircleButton>
-                <IconCircleButton glass label="模板" onPress={openTemplates}><LayoutTemplate strokeWidth={1.7} size={19} color={colors.ink} /></IconCircleButton>
-                <IconCircleButton glass label="设置" onPress={openSettings}><Settings strokeWidth={1.7} size={19} color={colors.ink} /></IconCircleButton>
+                <IconCircleButton glass label="搜索" onPress={() => router.push('/(app)/search')}><Search strokeWidth={1.75} size={15.5} color={colors.ink} /></IconCircleButton>
+                <IconCircleButton glass label="模板" onPress={openTemplates}><LayoutTemplate strokeWidth={1.75} size={15.5} color={colors.ink} /></IconCircleButton>
+                <IconCircleButton glass label="设置" onPress={openSettings}><Settings strokeWidth={1.75} size={15.5} color={colors.ink} /></IconCircleButton>
               </View>
             </View>
             <ScrollHairline scrollY={scrollY} />
@@ -213,7 +213,7 @@ export default function Workspace() {
               onScroll={onScroll} scrollEventThrottle={16}
               data={rows} keyExtractor={(item) => item.id} numColumns={2} columnWrapperStyle={styles.columns}
               keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
-              contentContainerStyle={[styles.content, { paddingBottom: bottom + 124 }, !rows.length && styles.grow]}
+              contentContainerStyle={[styles.content, { paddingBottom: bottom + 106 }, !rows.length && styles.grow]}
               refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void fetchForms()} tintColor={colors.ink} colors={[colors.ink]} />}
               ListHeaderComponent={forms.length ? (
                 <FadeRise style={styles.deck} delay={40}>
@@ -230,7 +230,7 @@ export default function Workspace() {
                         start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.filterFade} />
                     </View>
                     <PillButton style={styles.sort} accessibilityLabel={sort === 'latest' ? '当前按最新排序，切换至按答卷排序' : '当前按答卷排序，切换至按最新排序'}
-                      label={sort === 'latest' ? '最新' : '答卷'} icon={<ArrowUpDown strokeWidth={1.7} size={13} color={colors.secondary} />}
+                      label={sort === 'latest' ? '最新' : '答卷'} icon={<ArrowUpDown strokeWidth={1.7} size={11.5} color={colors.secondary} />}
                       onPress={() => { setSort(sort === 'latest' ? 'responses' : 'latest'); void haptics.selection(); }} />
                   </View>
                   <CeramicCard style={styles.stats}>
@@ -326,48 +326,48 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   grow: { flexGrow: 1 },
   frame: { flex: 1, width: '100%', maxWidth: 780, alignSelf: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 14, paddingVertical: 8 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 20, paddingVertical: 10 },
   heading: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  workspaceTitle: { flexShrink: 1 },
-  count: { backgroundColor: '#ECEDF1', borderRadius: 999, borderCurve: 'continuous', paddingHorizontal: 7, paddingVertical: 3 },
-  countLabel: { ...typography.numbers, fontSize: 12, fontWeight: '700', color: colors.secondary, includeFontPadding: false },
-  headerActions: { flexDirection: 'row', gap: 5 },
-  content: { paddingHorizontal: 14, paddingTop: 4 },
-  deck: { gap: 10, marginBottom: 13 },
+  workspaceTitle: { flexShrink: 1, fontWeight: '700' },
+  count: { backgroundColor: '#ECEDF1', borderRadius: 999, borderCurve: 'continuous', paddingHorizontal: 6, paddingVertical: 2 },
+  countLabel: { ...typography.numbers, fontSize: 10.5, fontWeight: '600', color: colors.secondary, includeFontPadding: false },
+  headerActions: { flexDirection: 'row', gap: 7 },
+  content: { paddingHorizontal: 20, paddingTop: 6 },
+  deck: { gap: 14, marginBottom: 18 },
   filterRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   filterScroller: { flex: 1, minWidth: 0 },
   filterScroll: { flexGrow: 0, flexShrink: 0 },
-  filterFade: { position: 'absolute', top: 0, bottom: 0, right: 0, width: 14 },
-  filters: { gap: 6, paddingVertical: 2, paddingRight: 14 },
+  filterFade: { position: 'absolute', top: 0, bottom: 0, right: 0, width: 16 },
+  filters: { gap: 6, paddingVertical: 2, paddingRight: 16 },
   sort: { backgroundColor: '#EDEEF2', borderColor: 'transparent', flexShrink: 0 },
-  stats: { flexDirection: 'row', borderRadius: 20, paddingHorizontal: 0, paddingVertical: 13 },
-  stat: { flex: 1, minWidth: 0, paddingHorizontal: 12, gap: 4 },
-  statDivider: { position: 'absolute', left: 0, top: 0, bottom: 0, width: hairlineWidth, backgroundColor: colors.hairline },
-  statHeading: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  statLabel: { color: colors.muted, fontSize: 12, fontWeight: '500', includeFontPadding: false },
-  todayDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.sapphire },
-  statValue: { ...typography.numbers, color: colors.ink, fontSize: 26, fontWeight: '700', letterSpacing: -0.8, includeFontPadding: false },
+  stats: { flexDirection: 'row', borderRadius: 15, paddingHorizontal: 0, paddingVertical: 11 },
+  stat: { flex: 1, minWidth: 0, paddingHorizontal: 12, gap: 3 },
+  statDivider: { position: 'absolute', left: 0, top: 2, bottom: 2, width: hairlineWidth, backgroundColor: colors.hairline },
+  statHeading: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  statLabel: { color: colors.muted, fontSize: 11, fontWeight: '500', includeFontPadding: false },
+  todayDot: { width: 4.5, height: 4.5, borderRadius: 2.25, backgroundColor: colors.sapphire },
+  statValue: { ...typography.numbers, color: colors.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.6, includeFontPadding: false },
   offline: { ...typography.secondary, alignSelf: 'flex-start', color: colors.paused },
-  columns: { gap: 10, marginBottom: 11, alignItems: 'stretch' },
+  columns: { gap: 12, marginBottom: 12, alignItems: 'stretch' },
   cell: { flex: 1, minWidth: 0, maxWidth: '50%', alignSelf: 'stretch' },
-  formCard: { flex: 1, alignSelf: 'stretch', padding: 0, borderRadius: 20 },
-  formTouch: { flex: 1, alignSelf: 'stretch', alignItems: 'stretch', borderRadius: 20, borderCurve: 'continuous' },
-  cover: { aspectRatio: 1.6, margin: 4, borderRadius: 16, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.chipWash },
+  formCard: { flex: 1, alignSelf: 'stretch', padding: 0, borderRadius: 15 },
+  formTouch: { flex: 1, alignSelf: 'stretch', alignItems: 'stretch', borderRadius: 15, borderCurve: 'continuous' },
+  cover: { aspectRatio: 1.62, margin: 4, borderRadius: 11, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.chipWash },
   badge: { position: 'absolute', top: 6, left: 6 },
-  more: { position: 'absolute', top: 8, right: 8, width: 30, height: 30, minWidth: 30, minHeight: 30, borderRadius: 15,
-    backgroundColor: 'rgba(255,255,255,0.92)', borderColor: 'rgba(18,26,43,0.08)', boxShadow: '0px 2px 6px rgba(15,23,42,0.10)' },
-  formText: { flex: 1, justifyContent: 'space-between', gap: 6, paddingHorizontal: 12, paddingTop: 9, paddingBottom: 12 },
-  formTitle: { ...typography.body, fontSize: 14, fontWeight: '600', lineHeight: 19, minHeight: 38, includeFontPadding: false },
-  numbers: { ...typography.secondary, ...typography.numbers, includeFontPadding: false },
+  more: { position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.9)', borderColor: 'rgba(18,26,43,0.07)', boxShadow: '0px 1px 4px rgba(15,23,42,0.08)' },
+  formText: { flex: 1, justifyContent: 'space-between', gap: 5, paddingHorizontal: 10, paddingTop: 7, paddingBottom: 10 },
+  formTitle: { color: colors.ink, fontSize: 12.5, fontWeight: '600', lineHeight: 17, minHeight: 34, includeFontPadding: false },
+  numbers: { fontSize: 11, color: colors.muted, ...typography.numbers, includeFontPadding: false },
   emptyCenter: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 10 },
-  empty: { width: '100%', maxWidth: 360, padding: 12, alignItems: 'center', gap: 14 },
-  emptyImage: { width: '100%', aspectRatio: 4 / 3, borderRadius: 16 },
+  empty: { width: '100%', maxWidth: 340, padding: 12, alignItems: 'center', gap: 14 },
+  emptyImage: { width: '100%', aspectRatio: 4 / 3, borderRadius: 14 },
   emptyText: { textAlign: 'center', color: colors.muted, marginTop: 40 },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  action: { width: '48%', minHeight: 50, flexDirection: 'row', justifyContent: 'flex-start', gap: 8, backgroundColor: colors.surface, borderWidth: hairlineWidth, borderColor: colors.hairline, borderRadius: 13, paddingHorizontal: 10 },
-  actionLabel: { ...typography.body, flexShrink: 1, fontWeight: '600' },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  actionGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  action: { width: '48%', minHeight: 40, flexDirection: 'row', justifyContent: 'flex-start', gap: 7, backgroundColor: colors.surface, borderWidth: hairlineWidth, borderColor: colors.hairline, borderRadius: 11, paddingHorizontal: 10 },
+  actionLabel: { fontSize: 12.5, color: colors.ink, flexShrink: 1, fontWeight: '500', includeFontPadding: false },
   dangerAction: { backgroundColor: colors.dangerWash },
   dangerText: { color: colors.danger },
-  input: { minHeight: 48, paddingHorizontal: 12, borderRadius: 14, backgroundColor: colors.surface, borderWidth: hairlineWidth, borderColor: colors.hairline, ...typography.body },
+  input: { minHeight: 40, paddingHorizontal: 11, borderRadius: 11, backgroundColor: colors.surface, borderWidth: hairlineWidth, borderColor: colors.hairline, ...typography.body },
 });

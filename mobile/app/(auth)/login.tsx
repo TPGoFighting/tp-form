@@ -16,8 +16,8 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
-  const emailFocus = useInputFocus(16);
-  const passwordFocus = useInputFocus(16);
+  const emailFocus = useInputFocus(11);
+  const passwordFocus = useInputFocus(11);
   const [error, setError] = useState('');
   const [biometric, setBiometric] = useState<'face' | 'other' | null>(null);
 
@@ -66,13 +66,13 @@ export default function Login() {
           <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
             <View style={styles.row}>
               <IconCircleButton label="返回" onPress={() => router.canGoBack() ? router.back() : router.replace('/(auth)/welcome')}>
-                <ChevronLeft size={21} color={colors.ink} strokeWidth={1.7} />
+                <ChevronLeft size={17} color={colors.ink} strokeWidth={1.8} />
               </IconCircleButton>
               <Text accessibilityRole="header" style={typography.title}>登录</Text>
             </View>
             <CeramicCard style={styles.identity}>
               <Text style={styles.brand}>TP Form</Text>
-              <AiOrbAvatar size="md" />
+              <AiOrbAvatar diameter={38} />
             </CeramicCard>
             <View style={styles.fields}>
               <Text style={styles.label}>邮箱</Text>
@@ -86,7 +86,7 @@ export default function Login() {
                 <TextInput accessibilityLabel="密码" value={password} onChangeText={setPassword} autoCapitalize="none"
                   autoComplete="current-password" secureTextEntry={!visible} onSubmitEditing={() => void submit()} onFocus={passwordFocus.onFocus} onBlur={passwordFocus.onBlur} style={styles.passwordInput} />
                 <IconCircleButton label={visible ? '隐藏密码' : '显示密码'} style={styles.eye} onPress={() => setVisible(!visible)}>
-                  {visible ? <EyeOff size={18} color={colors.secondary} strokeWidth={1.7} /> : <Eye size={18} color={colors.secondary} strokeWidth={1.7} />}
+                  {visible ? <EyeOff size={15} color={colors.secondary} strokeWidth={1.7} /> : <Eye size={15} color={colors.secondary} strokeWidth={1.7} />}
                 </IconCircleButton>
                 {passwordFocus.ring}
               </View>
@@ -110,17 +110,17 @@ export default function Login() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  page: { alignSelf: 'center', width: '100%', maxWidth: 450, paddingHorizontal: 22, flexGrow: 1, justifyContent: 'center', paddingTop: 28, paddingBottom: 16, gap: 18 },
+  page: { alignSelf: 'center', width: '100%', maxWidth: 420, paddingHorizontal: 28, flexGrow: 1, justifyContent: 'center', paddingTop: 24, paddingBottom: 20, gap: 16 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  identity: { minHeight: 96, borderRadius: 24, paddingHorizontal: 22, overflow: 'hidden', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  brand: { color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.7, includeFontPadding: false },
-  fields: { gap: 7 },
-  label: { ...typography.secondary, fontSize: 12.5, fontWeight: '600', paddingLeft: 2, includeFontPadding: false, marginTop: 4 },
-  input: { minHeight: 50, borderRadius: 16, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surfaceSubtle, paddingHorizontal: 13, ...typography.body },
-  password: { flexDirection: 'row', alignItems: 'center', borderRadius: 16, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surfaceSubtle, borderCurve: 'continuous' },
-  passwordInput: { flex: 1, minHeight: 50, minWidth: 0, paddingHorizontal: 13, ...typography.body },
-  eye: { borderWidth: 0, backgroundColor: 'transparent', marginRight: 3 },
-  error: { ...typography.secondary, alignSelf: 'flex-start', backgroundColor: colors.dangerWash, color: colors.danger, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7 },
-  cta: { flex: 1, minHeight: 52 },
+  identity: { minHeight: 68, borderRadius: 17, paddingHorizontal: 18, overflow: 'hidden', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  brand: { color: colors.ink, fontSize: 19, fontWeight: '700', letterSpacing: -0.5, includeFontPadding: false },
+  fields: { gap: 6 },
+  label: { ...typography.secondary, fontSize: 11.5, fontWeight: '500', paddingLeft: 2, includeFontPadding: false, marginTop: 6 },
+  input: { minHeight: 40, borderRadius: 11, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surfaceSubtle, paddingHorizontal: 12, ...typography.body },
+  password: { flexDirection: 'row', alignItems: 'center', borderRadius: 11, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surfaceSubtle, borderCurve: 'continuous' },
+  passwordInput: { flex: 1, minHeight: 40, minWidth: 0, paddingHorizontal: 12, ...typography.body },
+  eye: { borderWidth: 0, backgroundColor: 'transparent', marginRight: 2 },
+  error: { ...typography.secondary, alignSelf: 'flex-start', backgroundColor: colors.dangerWash, color: colors.danger, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6 },
+  cta: { flex: 1, minHeight: 42 },
   link: { alignSelf: 'center', backgroundColor: 'transparent', borderColor: 'transparent' },
 });
