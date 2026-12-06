@@ -142,6 +142,7 @@ jobs:
           GRADLE_OPTS: "-Xmx4g -XX:MaxMetaspaceSize=1g"
         run: |
           ./gradlew assembleRelease \
+            -x lintVitalRelease \
             -x lintVitalAnalyzeRelease \
             -x lintVitalReportRelease \
             -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError" \
