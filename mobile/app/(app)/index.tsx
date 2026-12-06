@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import {
   ArrowUpDown, ChartNoAxesColumn, Copy, Eye, FolderInput, LayoutTemplate, ListChecks, MoreHorizontal,
   Pause, Pencil, Play, Search, Settings, Share2, Trash2,
 } from 'lucide-react-native';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AiAssistantSheet } from '@/components/AiAssistantSheet';
 import { WorkspaceOrbDock } from '@/components/FloatingOrbDock';
-import { AppModalSheet, CeramicCard, IconCircleButton, PillButton, PressScale, StageBackground, StatusBadge } from '@/components/UiPrimitives';
+import { AppModalSheet, CeramicCard, FadeRise, IconCircleButton, PillButton, PressScale, ScrollHairline, StageBackground, StatusBadge } from '@/components/UiPrimitives';
 import { api, brandAiCopy } from '@/lib/api';
 import { brandImages, shareCovers } from '@/lib/assets';
 import { haptics } from '@/lib/haptics';
@@ -19,7 +21,7 @@ import { useAiStore } from '@/stores/aiStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useToastStore } from '@/stores/toastStore';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
-import { colors, hairlineWidth, typography } from '@/theme/tokens';
+import { colors, hairlineWidth, motion, typography } from '@/theme/tokens';
 
 const filters = [
   ['all', '全部'], ['published', '已发布'], ['draft', '草稿'], ['paused', '已暂停'],
@@ -31,7 +33,10 @@ function formStatus(form: FormSummary) {
   return form.status;
 }
 
-function FormTile({ form, onOpen, onActions }: { form: FormSummary; onOpen: () => void; onActions: () => void }) {
+function FormTile({ form, onOpen, onActions, entranceIndex }: {
+  form: FormSummary; onOpen: () => void; onActions: () => void; entranceIndex?: number;
+}) {
+  const [firstIndex] = useState(entranceIndex);
   const [details, setDetails] = useState<{ cover: number; questions: number } | null>(null);
   const { id, updatedAt } = form;
 
@@ -46,12 +51,12 @@ function FormTile({ form, onOpen, onActions }: { form: FormSummary; onOpen: () =
     return () => { current = false; };
   }, [id, updatedAt]);
 
-  return (
+  const card = (
     <CeramicCard style={styles.formCard}>
-      <PressScale accessibilityLabel={brandAiCopy(form.title)} onPress={onOpen} style={styles.formTouch}>
+      <PressScale accessibilityLabel={brandAiCopy(form.title)} onPress={onOpen} style={styles.formTouch} activeScale={motion.cardPressScale}>
         <View style={styles.cover}>
           <Image source={details?.cover ?? shareCovers.cube.wide} style={StyleSheet.absoluteFill} contentFit="cover" />
-          <View style={styles.badge}><StatusBadge status={formStatus(form)} /></View>
+          <View style={styles.badge}><StatusBadge overlay status={formStatus(form)} /></View>
         </View>
         <View style={styles.formText}>
           <Text numberOfLines={2} style={styles.formTitle}>{brandAiCopy(form.title)}</Text>
@@ -60,14 +65,17 @@ function FormTile({ form, onOpen, onActions }: { form: FormSummary; onOpen: () =
           </Text>
         </View>
       </PressScale>
-      <IconCircleButton label="表单操作" style={styles.more} hitSlop={8} onPress={onActions}><MoreHorizontal size={17} color={colors.ink} /></IconCircleButton>
+      <IconCircleButton label="表单操作" style={styles.more} hitSlop={8} onPress={onActions}><MoreHorizontal strokeWidth={1.7} size={17} color={colors.ink} /></IconCircleButton>
     </CeramicCard>
   );
+  return firstIndex === undefined ? card : <FadeRise style={styles.flex} index={firstIndex}>{card}</FadeRise>;
 }
 
 export default function Workspace() {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => scrollY.set(event.contentOffset.y));
   const workspaceName = useAuthStore((state) => state.user?.workspaceName ?? '工作区');
   const { forms, loading, offline, offlineCache, error, fetchForms, createForm, duplicateForm, deleteForm, updateFormMeta } = useWorkspaceStore();
   const aiState = useAiStore((state) => state.streamingState);
@@ -81,6 +89,10 @@ export default function Workspace() {
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const visited = useRef(false);
+  const firstDeck = useRef(true);
+  useEffect(() => {
+    if (forms.length) firstDeck.current = false;
+  }, [forms.length]);
   const activeForm = forms.find((form) => form.id === selectedId);
   const folders = [...new Set(forms.flatMap((form) => form.folder ? [form.folder] : []))];
 
@@ -191,44 +203,54 @@ export default function Workspace() {
                 <View style={styles.count}><Text style={styles.countLabel}>{forms.length}</Text></View>
               </View>
               <View style={styles.headerActions}>
-                <IconCircleButton glass label="搜索" onPress={() => router.push('/(app)/search')}><Search size={19} color={colors.ink} /></IconCircleButton>
-                <IconCircleButton glass label="模板" onPress={openTemplates}><LayoutTemplate size={19} color={colors.ink} /></IconCircleButton>
-                <IconCircleButton glass label="设置" onPress={openSettings}><Settings size={19} color={colors.ink} /></IconCircleButton>
+                <IconCircleButton glass label="搜索" onPress={() => router.push('/(app)/search')}><Search strokeWidth={1.7} size={19} color={colors.ink} /></IconCircleButton>
+                <IconCircleButton glass label="模板" onPress={openTemplates}><LayoutTemplate strokeWidth={1.7} size={19} color={colors.ink} /></IconCircleButton>
+                <IconCircleButton glass label="设置" onPress={openSettings}><Settings strokeWidth={1.7} size={19} color={colors.ink} /></IconCircleButton>
               </View>
             </View>
-            <FlatList
+            <ScrollHairline scrollY={scrollY} />
+            <Animated.FlatList
+              onScroll={onScroll} scrollEventThrottle={16}
               data={rows} keyExtractor={(item) => item.id} numColumns={2} columnWrapperStyle={styles.columns}
               keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
-              contentContainerStyle={[styles.content, { paddingBottom: Math.max(bottom, 8) + 94 }, !rows.length && styles.grow]}
-              refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void fetchForms()} tintColor={colors.sapphire} colors={[colors.sapphire]} />}
+              contentContainerStyle={[styles.content, { paddingBottom: bottom + 124 }, !rows.length && styles.grow]}
+              refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void fetchForms()} tintColor={colors.ink} colors={[colors.ink]} />}
               ListHeaderComponent={forms.length ? (
-                <View style={styles.deck}>
+                <FadeRise style={styles.deck} delay={40}>
                   {offline && <Text style={styles.offline}>离线</Text>}
                   <View style={styles.filterRow}>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
-                      {filters.map(([key, label]) => (
-                        <PillButton key={key} label={label} selected={filter === key} tone={filter === key ? 'accent' : 'neutral'}
-                          onPress={() => { setFilter(key); void haptics.selection(); }} />
-                      ))}
-                    </ScrollView>
-                    <PillButton accessibilityLabel={sort === 'latest' ? '当前按最新排序，切换至按答卷排序' : '当前按答卷排序，切换至按最新排序'}
-                      label={sort === 'latest' ? '最新' : '答卷'} icon={<ArrowUpDown size={13} color={colors.secondary} />}
+                    <View style={styles.filterScroller}>
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.filterScroll} contentContainerStyle={styles.filters}>
+                        {filters.map(([key, label]) => (
+                          <PillButton key={key} label={label} selected={filter === key} tone={filter === key ? 'primary' : 'neutral'}
+                            onPress={() => { setFilter(key); void haptics.selection(); }} />
+                        ))}
+                      </ScrollView>
+                      <LinearGradient pointerEvents="none" colors={['rgba(245,246,248,0)', colors.stage]}
+                        start={{ x: 0, y: 0.5 }} end={{ x: 1, y: 0.5 }} style={styles.filterFade} />
+                    </View>
+                    <PillButton style={styles.sort} accessibilityLabel={sort === 'latest' ? '当前按最新排序，切换至按答卷排序' : '当前按答卷排序，切换至按最新排序'}
+                      label={sort === 'latest' ? '最新' : '答卷'} icon={<ArrowUpDown strokeWidth={1.7} size={13} color={colors.secondary} />}
                       onPress={() => { setSort(sort === 'latest' ? 'responses' : 'latest'); void haptics.selection(); }} />
                   </View>
-                  <View style={styles.stats}>
-                    {stats.map(([label, value]) => (
-                      <CeramicCard key={label} style={styles.stat}>
-                        <Text style={typography.secondary}>{label}</Text>
+                  <CeramicCard style={styles.stats}>
+                    {stats.map(([label, value], index) => (
+                      <View key={label} style={styles.stat}>
+                        {index > 0 && <View style={styles.statDivider} />}
+                        <View style={styles.statHeading}>
+                          <Text style={styles.statLabel}>{label}</Text>
+                          {index === 0 && typeof today === 'number' && today > 0 && <View style={styles.todayDot} />}
+                        </View>
                         <Text adjustsFontSizeToFit numberOfLines={1} style={styles.statValue}>{value}</Text>
-                      </CeramicCard>
+                      </View>
                     ))}
-                  </View>
-                </View>
+                  </CeramicCard>
+                </FadeRise>
               ) : null}
               ListEmptyComponent={forms.length ? (
                 <Text style={styles.emptyText}>暂无匹配表单</Text>
               ) : loading ? (
-                <ActivityIndicator accessibilityLabel="正在载入" color={colors.sapphire} style={styles.emptyText} />
+                <ActivityIndicator accessibilityLabel="正在载入" color={colors.ink} style={styles.emptyText} />
               ) : offline && error && !offlineCache ? (
                 <View style={styles.emptyCenter}>
                   <Text accessibilityRole="alert" style={typography.secondary}>{brandAiCopy(error)}</Text>
@@ -246,9 +268,10 @@ export default function Workspace() {
                   </CeramicCard>
                 </View>
               )}
-              renderItem={({ item }) => (
+              renderItem={({ item, index }) => (
                 <View style={styles.cell}>
-                  <FormTile form={item} onOpen={() => openStudio(item.id)} onActions={() => { setActionPanel('actions'); setSelectedId(item.id); }} />
+                  <FormTile form={item} entranceIndex={firstDeck.current ? Math.floor(index / 2) + 2 : undefined}
+                    onOpen={() => openStudio(item.id)} onActions={() => { setActionPanel('actions'); setSelectedId(item.id); }} />
                 </View>
               )}
             />
@@ -264,7 +287,7 @@ export default function Workspace() {
           <View style={styles.actionGrid}>
             {actions.map(({ label, icon: Icon, onPress, danger }) => (
               <PressScale key={label} onPress={onPress} disabled={busy} style={[styles.action, danger && styles.dangerAction]}>
-                <Icon size={17} color={danger ? colors.danger : colors.sapphire} />
+                <Icon size={17} color={colors.ink} strokeWidth={1.75} />
                 <Text style={[styles.actionLabel, danger && styles.dangerText]}>{label}</Text>
               </PressScale>
             ))}
@@ -274,7 +297,7 @@ export default function Workspace() {
           <>
             <View style={styles.pills}>
               {['', ...folders].map((name) => (
-                <PillButton key={name} label={brandAiCopy(name || '未分组')} selected={folder === name} tone={folder === name ? 'accent' : 'neutral'} onPress={() => setFolder(name)} />
+                <PillButton key={name} label={brandAiCopy(name || '未分组')} selected={folder === name} tone={folder === name ? 'selected' : 'neutral'} onPress={() => setFolder(name)} />
               ))}
             </View>
             <TextInput accessibilityLabel="文件夹名称" placeholder="文件夹名称" placeholderTextColor={colors.muted} value={folder} onChangeText={setFolder} style={styles.input} />
@@ -306,28 +329,36 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 14, paddingVertical: 8 },
   heading: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
   workspaceTitle: { flexShrink: 1 },
-  count: { backgroundColor: colors.sapphireWash, borderRadius: 999, borderCurve: 'continuous', paddingHorizontal: 7, paddingVertical: 3 },
-  countLabel: { ...typography.numbers, fontSize: 12, fontWeight: '700', color: colors.sapphire, includeFontPadding: false },
+  count: { backgroundColor: '#ECEDF1', borderRadius: 999, borderCurve: 'continuous', paddingHorizontal: 7, paddingVertical: 3 },
+  countLabel: { ...typography.numbers, fontSize: 12, fontWeight: '700', color: colors.secondary, includeFontPadding: false },
   headerActions: { flexDirection: 'row', gap: 5 },
   content: { paddingHorizontal: 14, paddingTop: 4 },
   deck: { gap: 10, marginBottom: 13 },
   filterRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  filters: { gap: 6, paddingVertical: 2 },
-  stats: { flexDirection: 'row', gap: 8 },
-  stat: { flex: 1, minWidth: 0, padding: 11, gap: 3, borderRadius: 17 },
-  statValue: { ...typography.numbers, color: colors.ink, fontSize: 27, fontWeight: '800', letterSpacing: -0.7, includeFontPadding: false },
+  filterScroller: { flex: 1, minWidth: 0 },
+  filterScroll: { flexGrow: 0, flexShrink: 0 },
+  filterFade: { position: 'absolute', top: 0, bottom: 0, right: 0, width: 14 },
+  filters: { gap: 6, paddingVertical: 2, paddingRight: 14 },
+  sort: { backgroundColor: '#EDEEF2', borderColor: 'transparent', flexShrink: 0 },
+  stats: { flexDirection: 'row', borderRadius: 20, paddingHorizontal: 0, paddingVertical: 13 },
+  stat: { flex: 1, minWidth: 0, paddingHorizontal: 12, gap: 4 },
+  statDivider: { position: 'absolute', left: 0, top: 0, bottom: 0, width: hairlineWidth, backgroundColor: colors.hairline },
+  statHeading: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  statLabel: { color: colors.muted, fontSize: 12, fontWeight: '500', includeFontPadding: false },
+  todayDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.sapphire },
+  statValue: { ...typography.numbers, color: colors.ink, fontSize: 26, fontWeight: '700', letterSpacing: -0.8, includeFontPadding: false },
   offline: { ...typography.secondary, alignSelf: 'flex-start', color: colors.paused },
   columns: { gap: 10, marginBottom: 11, alignItems: 'stretch' },
   cell: { flex: 1, minWidth: 0, maxWidth: '50%', alignSelf: 'stretch' },
-  formCard: { flex: 1, alignSelf: 'stretch', padding: 0, borderRadius: 17 },
-  formTouch: { flex: 1, alignSelf: 'stretch', alignItems: 'stretch', borderRadius: 17, borderCurve: 'continuous' },
-  cover: { aspectRatio: 1.6, margin: 3, borderRadius: 14, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.sapphireWash },
+  formCard: { flex: 1, alignSelf: 'stretch', padding: 0, borderRadius: 20 },
+  formTouch: { flex: 1, alignSelf: 'stretch', alignItems: 'stretch', borderRadius: 20, borderCurve: 'continuous' },
+  cover: { aspectRatio: 1.6, margin: 4, borderRadius: 16, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.chipWash },
   badge: { position: 'absolute', top: 6, left: 6 },
   more: { position: 'absolute', top: 8, right: 8, width: 30, height: 30, minWidth: 30, minHeight: 30, borderRadius: 15,
     backgroundColor: 'rgba(255,255,255,0.92)', borderColor: 'rgba(18,26,43,0.08)', boxShadow: '0px 2px 6px rgba(15,23,42,0.10)' },
-  formText: { flex: 1, justifyContent: 'space-between', gap: 5, paddingHorizontal: 10, paddingTop: 5, paddingBottom: 10 },
-  formTitle: { ...typography.body, fontWeight: '700', lineHeight: 20, minHeight: 40, includeFontPadding: false },
-  numbers: { ...typography.secondary, ...typography.numbers },
+  formText: { flex: 1, justifyContent: 'space-between', gap: 6, paddingHorizontal: 12, paddingTop: 9, paddingBottom: 12 },
+  formTitle: { ...typography.body, fontSize: 14, fontWeight: '600', lineHeight: 19, minHeight: 38, includeFontPadding: false },
+  numbers: { ...typography.secondary, ...typography.numbers, includeFontPadding: false },
   emptyCenter: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 10 },
   empty: { width: '100%', maxWidth: 360, padding: 12, alignItems: 'center', gap: 14 },
   emptyImage: { width: '100%', aspectRatio: 4 / 3, borderRadius: 16 },

@@ -4,6 +4,7 @@ import { Text, View } from 'react-native';
 import Svg, { Defs, G, Marker, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
 import { AppModalSheet, CeramicCard, PillButton, PressScale, SegmentedControl } from '@/components/UiPrimitives';
 import { detectLogicCycles } from '@/shared/logicEngine';
+import { haptics } from '@/lib/haptics';
 import type { FormSchema, LogicActionType, LogicOperator, LogicRule } from '@/shared/schema';
 import { useAiStore } from '@/stores/aiStore';
 import { useEditorStore } from '@/stores/editorStore';
@@ -132,17 +133,17 @@ function FlowMap({ schema, cycle, selected, onSelect }: { schema: FormSchema; cy
   const accent = cycle ? colors.paused : colors.sapphire;
   return <Svg width="100%" height={nodes.length * 82} viewBox={`0 0 310 ${nodes.length * 82}`} accessibilityLabel="步骤流转">
     <Defs>
-      <Marker id="normal-arrow" markerWidth={8} markerHeight={8} refX={7} refY={4} orient="auto"><Polygon points="0,0 8,4 0,8" fill={colors.iceBorder} /></Marker>
+      <Marker id="normal-arrow" markerWidth={8} markerHeight={8} refX={7} refY={4} orient="auto"><Polygon points="0,0 8,4 0,8" fill="#D5D9E2" /></Marker>
       <Marker id="branch-arrow" markerWidth={8} markerHeight={8} refX={7} refY={4} orient="auto"><Polygon points="0,0 8,4 0,8" fill={accent} /></Marker>
     </Defs>
-    {nodes.slice(1).map((node, index) => <Path key={node.id} d={`M125 ${y(index) + 26} V${y(index + 1) - 28}`} stroke={colors.iceBorder} strokeWidth={2} markerEnd="url(#normal-arrow)" />)}
+    {nodes.slice(1).map((node, index) => <Path key={node.id} d={`M125 ${y(index) + 26} V${y(index + 1) - 28}`} stroke="#D5D9E2" strokeWidth={2} markerEnd="url(#normal-arrow)" />)}
     {edges.map(({ key, from, to }, i) => {
       const gutter = 232 + (i % 4) * 20;
       return <Path key={key} d={`M205 ${y(from) - 8} C${gutter} ${y(from) - 36}, ${gutter} ${y(to) + 30}, 207 ${y(to) + 8}`}
         fill="none" stroke={accent} strokeWidth={2} markerEnd="url(#branch-arrow)" />;
     })}
-    {nodes.map(({ id, label }, index) => <G key={id} onPress={() => onSelect(id)} accessibilityLabel={label}>
-      <Rect x={45} y={y(index) - 26} width={160} height={52} rx={12} fill={selected === id ? colors.sapphireWash : colors.surface} stroke={selected === id ? colors.sapphire : colors.iceBorder} strokeWidth={2} />
+    {nodes.map(({ id, label }, index) => <G key={id} onPress={() => { void haptics.selection(); onSelect(id); }} accessibilityLabel={label}>
+      <Rect x={45} y={y(index) - 26} width={160} height={52} rx={12} fill={selected === id ? '#F5F7FB' : colors.surface} stroke={selected === id ? colors.sapphire : '#D5D9E2'} strokeWidth={selected === id ? 2 : 1.5} />
       <SvgText x={125} y={y(index) + 5} textAnchor="middle" fill={colors.ink} fontSize={13}>{label}</SvgText>
     </G>)}
   </Svg>;

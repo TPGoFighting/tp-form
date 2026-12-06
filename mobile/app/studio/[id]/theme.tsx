@@ -2,14 +2,15 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Eye, EyeOff } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { ScrollView, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { CeramicCard, IconCircleButton, PillButton, PressScale, SegmentedControl } from '@/components/UiPrimitives';
 import { api } from '@/lib/api';
+import { haptics } from '@/lib/haptics';
 import type { FormCover, FormSettings, ThemeConfig } from '@/shared/schema';
 import { useDevModeStore } from '@/stores/devModeStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
-import { colors } from '@/theme/tokens';
+import { colors, hairlineWidth } from '@/theme/tokens';
 import { Choices, coverPresets, coverSource, Input, report, StudioScreen, Toggle, ui } from '@/components/StudioPrimitives';
 import { useStudio } from './_layout';
 
@@ -56,7 +57,8 @@ export default function ThemeScreen() {
     } catch (error) { report(error); } finally { setUploading(false); }
   };
   const closed = settings.acceptingResponses === false;
-  const dark = theme.surfaceColor.toUpperCase() === colors.obsidian;
+  const surfaceUpper = theme.surfaceColor.toUpperCase();
+  const dark = surfaceUpper === colors.obsidian || surfaceUpper === colors.legacyObsidian || surfaceUpper === colors.legacyObsidianPressed;
   const save = async () => {
     if (!await editor.saveNow()) report(new Error(useEditorStore.getState().saveError ?? '保存失败'));
   };
@@ -65,28 +67,28 @@ export default function ThemeScreen() {
     <SegmentedControl value={tab} onChange={setTab} options={[[ 'appearance', '外观'], ['collection', '收集设置']]} />
     {tab === 'appearance' ? <>
       <View style={ui.row}>{([['classic', '经典分页'], ['card', '单题卡片']] as const).map(([mode, label]) =>
-        <PressScale key={mode} accessibilityState={{ selected: schema.displayMode === mode }} style={ui.fill} onPress={() => editor.mutateSchema((draft) => { draft.displayMode = mode; })}>
-          <CeramicCard style={[ui.card, { borderColor: schema.displayMode === mode ? colors.sapphire : colors.hairline }]}>
-            <View style={{ gap: 5, height: 48, justifyContent: 'center' }}>{(mode === 'classic' ? [75, 100, 90] : [94]).map((width, i) =>
-              <View key={i} style={{ width: `${width}%`, height: mode === 'classic' ? 6 : 32, borderRadius: 5, backgroundColor: colors.sapphireWash, borderColor: colors.iceBorder, borderWidth: 1 }} />)}</View>
+        <PressScale key={mode} accessibilityState={{ selected: schema.displayMode === mode }} style={ui.fill} onPress={() => { void haptics.selection(); editor.mutateSchema((draft) => { draft.displayMode = mode; }); }}>
+          <CeramicCard style={[ui.card, schema.displayMode === mode && styles.modeCardActive]}>
+            <View style={styles.wireframeStack}>{(mode === 'classic' ? [75, 100, 90] : [94]).map((width, i) =>
+              <View key={i} style={[styles.wireframeBlock, { width: `${width}%`, height: mode === 'classic' ? 6 : 32 }]} />)}</View>
             <Text style={ui.body}>{label}</Text>
           </CeramicCard>
         </PressScale>)}</View>
       <CeramicCard style={ui.card}><Text style={ui.title}>强调色</Text><View style={ui.wrap}>{accents.map(([accentColor, name]) =>
         <PressScale key={accentColor} accessibilityLabel={name} accessibilityState={{ selected: theme.accentColor === accentColor }}
-          style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: theme.accentColor === accentColor ? colors.sapphire : 'transparent', padding: 3 }}
-          onPress={() => updateTheme({ accentColor })}><View style={{ flex: 1, borderRadius: 22, backgroundColor: accentColor }} /></PressScale>)}</View></CeramicCard>
+          style={[styles.swatchRing, { borderColor: theme.accentColor === accentColor ? colors.obsidian : 'transparent' }]}
+          onPress={() => { void haptics.selection(); updateTheme({ accentColor }); }}><View style={[styles.swatchDot, { backgroundColor: accentColor }]} /></PressScale>)}</View></CeramicCard>
       <CeramicCard style={ui.card}><Text style={ui.title}>封面</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={ui.row}>
-          <PillButton label="无封面" selected={!schema.cover || schema.cover.style === 'none'} onPress={() => setCover({ style: 'none', value: undefined })} />
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.coverScroll} contentContainerStyle={ui.row}>
+          <PillButton label="无封面" selected={!schema.cover || schema.cover.style === 'none'} tone={!schema.cover || schema.cover.style === 'none' ? 'selected' : 'neutral'} onPress={() => { void haptics.selection(); setCover({ style: 'none', value: undefined }); }} />
           {coverPresets.map((style, i) => <PressScale key={style} accessibilityLabel={`封面 ${i + 1}`} accessibilityState={{ selected: schema.cover?.style === style }}
-            style={{ padding: 2, borderWidth: 2, borderColor: schema.cover?.style === style ? colors.sapphire : 'transparent', borderRadius: 12 }}
-            onPress={() => setCover({ style, value: undefined })}>
-            <Image source={coverSource({ style })} style={{ width: 82, height: 52, borderRadius: 8 }} contentFit="cover" />
+            style={[styles.coverRing, { borderColor: schema.cover?.style === style ? colors.sapphire : 'transparent' }]}
+            onPress={() => { void haptics.selection(); setCover({ style, value: undefined }); }}>
+            <Image source={coverSource({ style })} style={styles.coverThumb} contentFit="cover" />
           </PressScale>)}
           <PillButton label={uploading ? '上传中…' : '上传图片'} disabled={uploading} onPress={() => void upload()} />
         </ScrollView>
-        {schema.cover?.style === 'custom' && <Image source={coverSource(schema.cover)} style={{ height: 100, borderRadius: 12 }} contentFit="cover" />}
+        {schema.cover?.style === 'custom' && <Image source={coverSource(schema.cover)} style={styles.customCover} contentFit="cover" />}
       </CeramicCard>
       <CeramicCard style={ui.card}><Text style={ui.title}>字体</Text><Choices options={scales} value={theme.fontScale ?? 'normal'} onChange={(fontScale) => updateTheme({ fontScale })} />
         <Toggle label="显示进度条" value={settings.showProgressBar !== false} onChange={(showProgressBar) => update({ showProgressBar })} />
@@ -123,7 +125,7 @@ export default function ThemeScreen() {
         <Input label="文件夹" value={settings.folder ?? ''} onChangeText={(folder) => update({ folder })} />
         <Input label="提交后跳转 URL" autoCapitalize="none" keyboardType="url" value={settings.redirectUrl ?? ''} onChangeText={(redirectUrl) => update({ redirectUrl })} />
       </CeramicCard>
-      <View style={{ borderStyle: 'dashed', borderWidth: 1, borderColor: colors.iceBorder, borderRadius: 14, paddingHorizontal: 14 }}>
+      <View style={styles.devRow}>
         <Toggle label="开发者模式" value={devMode} onChange={setDevMode} />
       </View>
     </>}
@@ -134,3 +136,23 @@ function TextInputQuota({ value, onChange }: { value?: number; onChange: (value:
   return <Input accessibilityLabel="最大份数" style={{ minWidth: 54, textAlign: 'center' }} placeholder="不限" keyboardType="number-pad"
     value={value ? String(value) : ''} onChangeText={(text) => { if (/^\d{0,8}$/.test(text)) onChange(Number(text)); }} />;
 }
+
+const styles = StyleSheet.create({
+  modeCardActive: { borderWidth: 1.5, borderColor: colors.obsidian },
+  wireframeStack: { gap: 5, height: 48, justifyContent: 'center' },
+  wireframeBlock: { borderRadius: 5, backgroundColor: '#F1F2F5', borderColor: '#DDE0E6', borderWidth: 1 },
+  swatchRing: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, padding: 3 },
+  swatchDot: { flex: 1, borderRadius: 22 },
+  coverScroll: { flexGrow: 0, flexShrink: 0 },
+  coverRing: { padding: 2, borderWidth: 2, borderRadius: 12, borderCurve: 'continuous' },
+  coverThumb: { width: 82, height: 52, borderRadius: 8, borderCurve: 'continuous' },
+  customCover: { height: 100, borderRadius: 12, borderCurve: 'continuous' },
+  devRow: {
+    borderWidth: hairlineWidth,
+    borderColor: 'rgba(17,19,24,0.10)',
+    backgroundColor: colors.surfaceSubtle,
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    paddingHorizontal: 14,
+  },
+});

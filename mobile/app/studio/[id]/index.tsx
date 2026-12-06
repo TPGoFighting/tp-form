@@ -2,13 +2,17 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Image } from 'expo-image';
 import { AlignLeft, CheckSquare, ChevronDown, CircleDot, ClipboardList, Hash, ListTree, PenLine, Redo2, Star, Type, Undo2 } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, {
+  cancelAnimation, FadeInDown, LinearTransition, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming,
+} from 'react-native-reanimated';
 import { fieldTypeLabel } from '@/components/FieldPickerSheet';
 import { InspectorSheet } from '@/components/InspectorSheet';
 import { PageOutlineSheet } from '@/components/PageOutlineSheet';
 import { coverSource, makeId, report, StudioScreen, ui } from '@/components/StudioPrimitives';
 import { CeramicCard, IconCircleButton, PillButton, PressScale } from '@/components/UiPrimitives';
 import { parseFormulaBlocks, evaluatePreview } from '@/lib/formulaBlocks';
+import { haptics } from '@/lib/haptics';
 import { useAiStore } from '@/stores/aiStore';
 import { useEditorStore } from '@/stores/editorStore';
 import type { FormField } from '@/shared/schema';
@@ -17,23 +21,54 @@ import { useStudio } from './_layout';
 
 function FieldPreview({ field }: { field: FormField }) {
   const formula = parseFormulaBlocks(field.meta?.calcFormula);
-  if (formula) return <Text style={[ui.muted, { color: colors.sapphire }]}>{'自动算价  ' + (evaluatePreview(formula)?.text ?? "")}</Text>;
+  if (formula) return <Text style={[ui.muted, { color: colors.sapphire }]}>{'自动算价  ' + (evaluatePreview(formula)?.text ?? '')}</Text>;
   switch (field.type) {
     case 'select':
-      return <View style={[ui.input, ui.dropdown]}>
+      return <View style={[ui.input, ui.dropdown, styles.previewInput]}>
         <Text style={styles.dropdownLabel} numberOfLines={1}>{field.placeholder || '选择选项'}</Text>
         <ChevronDown size={17} color={colors.muted} />
       </View>;
     case 'radio': case 'checkbox':
       return <View style={ui.wrap}>{(field.options ?? []).slice(0, 3).map((option, i) =>
         <Text key={i} style={ui.muted}>{field.type === 'checkbox' ? '□' : '○'} {option}</Text>)}</View>;
-    case 'rating': return <Text style={[ui.body, { color: colors.sapphire }]}>☆ ☆ ☆ ☆ ☆</Text>;
+    case 'rating': return <Text style={[ui.body, { color: colors.muted }]}>☆ ☆ ☆ ☆ ☆</Text>;
     case 'nps': return <Text style={ui.muted}>0 ───────────────── 10</Text>;
-    case 'signature': return <Text style={[ui.input, { color: colors.sapphire, fontSize: 22 }]}>〰</Text>;
-    case 'divider': return <View style={{ height: 1, backgroundColor: colors.iceBorder }} />;
+    case 'signature': return <View style={[ui.input, styles.previewInput]}><Text style={styles.signatureGlyph}>〰</Text></View>;
+    case 'divider': return <View style={styles.dividerLine} />;
     case 'heading': case 'paragraph': return null;
-    default: return <Text style={[ui.input, { color: colors.muted }]}>{field.placeholder || fieldTypeLabel(field.type)}</Text>;
+    default: return <View style={[ui.input, styles.previewInput]}><Text style={styles.placeholderText} numberOfLines={1}>{field.placeholder || fieldTypeLabel(field.type)}</Text></View>;
   }
+}
+
+function SaveStatusPill({ conflict, saving, dirty, version, onPress }: {
+  conflict: boolean; saving: boolean; dirty: boolean; version: number; onPress: () => void;
+}) {
+  const reduced = useReducedMotion();
+  const pulse = useSharedValue(1);
+
+  useEffect(() => {
+    if (saving && !reduced) {
+      pulse.set(1);
+      pulse.set(withRepeat(withTiming(0.35, { duration: 600 }), -1, true));
+    } else {
+      cancelAnimation(pulse);
+      pulse.set(1);
+    }
+  }, [pulse, reduced, saving]);
+
+  const dotAnimated = useAnimatedStyle(() => ({ opacity: pulse.get() }));
+  const dotColor = conflict ? colors.danger : saving ? colors.sapphire : dirty ? colors.paused : colors.published;
+  const label = conflict ? '冲突' : saving ? '保存中' : dirty ? '未保存' : `v${version}`;
+
+  return (
+    <PillButton
+      label={label}
+      tone={conflict ? 'danger' : 'neutral'}
+      style={styles.savePill}
+      icon={<Animated.View style={[styles.saveDot, { backgroundColor: dotColor }, dotAnimated]} />}
+      onPress={onPress}
+    />
+  );
 }
 
 const fieldIcons = { radio: CircleDot, checkbox: CheckSquare, select: ListTree, number: Hash, nps: Hash, rating: Star, signature: PenLine, long_text: AlignLeft };
@@ -46,9 +81,12 @@ export default function StudioCanvas() {
   const schema = editor.schema?.id === id ? editor.schema : null;
   const [outline, setOutline] = useState(false);
   const [inspector, setInspector] = useState(false);
+  const [titleHeight, setTitleHeight] = useState<number>();
+  const [descHeight, setDescHeight] = useState<number>();
   const sentPrompt = useRef<string | null>(null);
   const titleInput = useRef<TextInput>(null);
   const scroll = useRef<ScrollView>(null);
+  const reduced = useReducedMotion();
   const page = schema?.pages.find((item) => item.id === editor.activePageId) ?? schema?.pages[0];
   const fields = schema?.pages.flatMap((item) => item.fields) ?? [];
   const selected = fields.find((field) => field.id === editor.selectedFieldId);
@@ -69,69 +107,86 @@ export default function StudioCanvas() {
     const pageId = makeId('p');
     editor.mutateSchema((draft) => { draft.pages.push({ id: pageId, title: `第 ${draft.pages.length + 1} 页`, fields: [] }); });
     editor.setActivePage(pageId);
+    void haptics.selection();
   };
   const updateFields = (edit: (list: FormField[]) => void) => editor.mutateSchema((draft) => {
     const target = draft.pages.find((item) => item.id === page?.id);
     if (target) edit(target.fields);
   });
-  const move = (index: number, step: number) => updateFields((list) => {
-    [list[index], list[index + step]] = [list[index + step], list[index]];
-  });
+  const move = (index: number, step: number) => {
+    void haptics.selection();
+    updateFields((list) => {
+      [list[index], list[index + step]] = [list[index + step], list[index]];
+    });
+  };
 
   if (!schema) return null;
+  const itemLayout = reduced ? undefined : LinearTransition.duration(220);
+  const actionEnter = reduced ? undefined : FadeInDown.duration(150);
+  const webRows = Platform.OS === 'web' ? 1 : undefined;
+
   return <StudioScreen title="编辑画布" isRoot scrollRef={scroll} header={
     <PressScale accessibilityLabel={`编辑表单标题 · ${schema.title || '未命名表单'}`} style={styles.headerTitleButton}
       onPress={() => { scroll.current?.scrollTo({ y: 0, animated: false }); titleInput.current?.focus(); }}>
       <Text numberOfLines={1} ellipsizeMode="tail" style={styles.headerTitle}>{schema.title || '未命名表单'}</Text>
     </PressScale>}
     action={<>
-      <PillButton label={editor.conflict ? '冲突!' : editor.saving ? '保存中…' : editor.dirty ? '未保存' : `已保存 v${editor.version}`}
-        tone={editor.conflict ? 'danger' : 'accent'} onPress={() => void save()} />
+      <SaveStatusPill conflict={Boolean(editor.conflict)} saving={editor.saving} dirty={editor.dirty} version={editor.version} onPress={() => void save()} />
       <IconCircleButton label="撤销" disabled={!editor.undoStack.length} onPress={editor.undo}><Undo2 size={18} color={colors.ink} /></IconCircleButton>
       <IconCircleButton label="重做" disabled={!editor.redoStack.length} onPress={editor.redo}><Redo2 size={18} color={colors.ink} /></IconCircleButton>
     </>}>
     <View style={ui.row}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={ui.row}>
-        {schema.pages.map((item, i) => <PillButton key={item.id} label={`P${i + 1}`} selected={item.id === page?.id} tone={item.id === page?.id ? 'primary' : 'neutral'} onPress={() => editor.setActivePage(item.id)} />)}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.pageStrip} contentContainerStyle={styles.pageStripContent}>
+        {schema.pages.map((item, i) => <PillButton key={item.id} label={`P${i + 1}`} selected={item.id === page?.id} tone={item.id === page?.id ? 'primary' : 'neutral'} onPress={() => { void haptics.selection(); editor.setActivePage(item.id); }} />)}
         <PillButton label="+ 页" onPress={addPage} />
       </ScrollView>
       <IconCircleButton label="页面大纲" onPress={() => setOutline(true)}><ClipboardList size={19} color={colors.ink} /></IconCircleButton>
     </View>
     <CeramicCard style={ui.card}>
-      {schema.cover && schema.cover.style !== 'none' && <PressScale accessibilityLabel="编辑封面" style={{ width: '100%', alignItems: 'stretch' }} onPress={() => router.push({ pathname: '/studio/[id]/theme', params: { id } })}>
-        {cover ? <Image source={cover} style={{ width: '100%', height: 118, borderRadius: 14 }} contentFit="cover" /> : <View style={{ width: '100%', height: 118, borderRadius: 14, backgroundColor: schema.theme.accentColor }} />}
+      {schema.cover && schema.cover.style !== 'none' && <PressScale accessibilityLabel="编辑封面" style={styles.coverPress} onPress={() => router.push({ pathname: '/studio/[id]/theme', params: { id } })}>
+        {cover ? <Image source={cover} style={styles.coverImage} contentFit="cover" /> : <View style={[styles.coverImage, { backgroundColor: schema.theme.accentColor }]} />}
       </PressScale>}
       <View style={styles.titleGroup}>
-        <TextInput ref={titleInput} accessibilityLabel="表单标题" multiline value={schema.title} placeholder="未命名表单"
-          onChangeText={(title) => editor.mutateSchema((draft) => { draft.title = title; })} style={[ui.title, styles.canvasTitle]} />
-        <TextInput accessibilityLabel="表单描述" multiline value={schema.description} placeholder="添加描述"
-          onChangeText={(description) => editor.mutateSchema((draft) => { draft.description = description; })} style={[ui.muted, styles.description]} />
+        <TextInput ref={titleInput} accessibilityLabel="表单标题" multiline numberOfLines={webRows} value={schema.title} placeholder="未命名表单" placeholderTextColor={colors.muted}
+          onContentSizeChange={Platform.OS === 'web' ? (e) => { setTitleHeight(Math.max(30, Math.ceil(e.nativeEvent.contentSize.height))); } : undefined}
+          onChangeText={(title) => editor.mutateSchema((draft) => { draft.title = title; })}
+          style={[ui.title, styles.canvasTitle, Platform.OS === 'web' && titleHeight ? { height: titleHeight } : undefined]} />
+        <TextInput accessibilityLabel="表单描述" multiline numberOfLines={webRows} value={schema.description} placeholder="添加描述" placeholderTextColor={colors.muted}
+          onContentSizeChange={Platform.OS === 'web' ? (e) => { setDescHeight(Math.max(20, Math.ceil(e.nativeEvent.contentSize.height))); } : undefined}
+          onChangeText={(description) => editor.mutateSchema((draft) => { draft.description = description; })}
+          style={[ui.muted, styles.description, Platform.OS === 'web' && descHeight ? { height: descHeight } : undefined]} />
       </View>
       {page?.fields.map((field, i) => {
         const active = selected?.id === field.id;
         const Icon = fieldIcons[field.type as keyof typeof fieldIcons] ?? Type;
-        return <CeramicCard key={field.id} style={{ padding: 10, gap: 8, borderColor: active ? colors.sapphire : colors.hairline }}>
-          <PressScale style={{ width: '100%', alignItems: 'stretch', gap: 8, minHeight: 44 }} onPress={() => { editor.selectField(field.id); setInspector(true); }}>
-            <View style={ui.row}><Icon size={16} color={colors.sapphire} /><Text style={ui.muted}>{i + 1}</Text>
-              <Text style={[ui.body, ui.fill]}>{field.label}{field.required && <Text style={{ color: colors.danger }}> *</Text>}</Text>
-              <View style={styles.fieldBadge}><Text style={[ui.muted, styles.badgeLabel]}>{fieldTypeLabel(field.type)}</Text></View>
+        return <Animated.View key={field.id} layout={itemLayout} style={[styles.fieldModule, active && styles.fieldModuleActive]}>
+          {active && <View pointerEvents="none" style={styles.fieldActiveRing} />}
+          <PressScale style={styles.fieldPress} onPress={() => { void haptics.selection(); editor.selectField(field.id); setInspector(true); }}>
+            <View style={styles.fieldHeaderRow}>
+              <View style={styles.fieldLeadMeta}>
+                <Icon size={16} color={active ? colors.sapphire : colors.muted} strokeWidth={1.7} />
+                <Text style={styles.fieldIndex}>{i + 1}</Text>
+              </View>
+              <Text style={[ui.body, ui.fill, styles.fieldLabel]}>{field.label}{field.required && <Text style={styles.requiredMark}> *</Text>}</Text>
+              <View style={styles.fieldBadge}><Text style={styles.badgeLabel}>{fieldTypeLabel(field.type)}</Text></View>
             </View>
             <FieldPreview field={field} />
           </PressScale>
-          {active && <View style={ui.wrap}>
+          {active && <Animated.View entering={actionEnter} style={ui.wrap}>
             <PillButton label="上移" disabled={i === 0} onPress={() => move(i, -1)} />
             <PillButton label="下移" disabled={i === page.fields.length - 1} onPress={() => move(i, 1)} />
             <PillButton label="复制" onPress={() => {
               const fieldId = makeId('f');
+              void haptics.light();
               updateFields((list) => { list.splice(i + 1, 0, { ...field, id: fieldId }); });
               editor.selectField(fieldId);
             }} />
             <PillButton label="编辑规则" onPress={() => router.push({ pathname: '/studio/[id]/logic', params: { id, fieldId: field.id } })} />
-            <PillButton label="删除" tone="danger" onPress={() => updateFields((list) => { list.splice(i, 1); })} />
-          </View>}
-        </CeramicCard>;
+            <PillButton label="删除" tone="danger" onPress={() => { void haptics.light(); updateFields((list) => { list.splice(i, 1); }); }} />
+          </Animated.View>}
+        </Animated.View>;
       })}
-      {!page?.fields.length && <View style={ui.wrap}><PillButton label="+ 添加题型" tone="primary" onPress={add} /><PillButton label="AI 助手生成" tone="accent" onPress={assistant} /></View>}
+      {!page?.fields.length && <View style={ui.wrap}><PillButton label="+ 添加题型" tone="primary" onPress={add} /><PillButton label="AI 助手生成" tone="neutral" onPress={assistant} /></View>}
     </CeramicCard>
     <InspectorSheet visible={inspector && Boolean(selected)} field={selected ?? null} allFields={fields} onClose={() => setInspector(false)}
       onChange={(next) => updateFields((list) => { const i = list.findIndex((field) => field.id === next.id); if (i >= 0) list[i] = next; })} />
@@ -143,10 +198,58 @@ export default function StudioCanvas() {
 const styles = StyleSheet.create({
   headerTitleButton: { flex: 1, minWidth: 0, alignItems: 'stretch' },
   headerTitle: { ...ui.title, fontSize: 17 },
-  titleGroup: { gap: 4 },
-  canvasTitle: { fontSize: 25, lineHeight: 31, letterSpacing: -0.8, paddingVertical: 0, includeFontPadding: false },
-  description: { lineHeight: 20, paddingVertical: 0, includeFontPadding: false },
-  fieldBadge: { backgroundColor: colors.sapphireWash, borderRadius: 999, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 5, alignItems: 'center', justifyContent: 'center' },
-  badgeLabel: { includeFontPadding: false },
+  savePill: { paddingHorizontal: 10, minWidth: 0 },
+  saveDot: { width: 5, height: 5, borderRadius: 2.5 },
+  pageStrip: { flex: 1, flexShrink: 1 },
+  pageStripContent: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  coverPress: { width: '100%', alignItems: 'stretch' },
+  coverImage: { width: '100%', height: 140, borderRadius: 16, borderCurve: 'continuous' },
+  titleGroup: { gap: 6 },
+  canvasTitle: { fontSize: 24, lineHeight: 30, letterSpacing: -0.7, paddingTop: 0, paddingBottom: 0, includeFontPadding: false },
+  description: { fontSize: 14, lineHeight: 20, paddingTop: 0, paddingBottom: 0, includeFontPadding: false },
+  fieldModule: {
+    position: 'relative',
+    backgroundColor: '#F8F9FB',
+    borderWidth: 1,
+    borderColor: '#EAECEF',
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    padding: 14,
+    gap: 10,
+    boxShadow: 'none',
+  },
+  fieldModuleActive: {
+    backgroundColor: '#FFFFFF',
+    borderColor: 'transparent',
+    boxShadow: '0px 3px 10px rgba(17,19,24,0.05)',
+  },
+  fieldActiveRing: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 16,
+    borderCurve: 'continuous',
+    borderWidth: 1.5,
+    borderColor: 'rgba(37,99,235,0.62)',
+  },
+  fieldPress: { width: '100%', alignItems: 'stretch', gap: 10, minHeight: 44 },
+  fieldHeaderRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  fieldLeadMeta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
+  fieldIndex: { ...ui.muted, fontSize: 12.5, fontWeight: '600', includeFontPadding: false },
+  fieldLabel: { lineHeight: 21 },
+  requiredMark: { color: 'rgba(220,38,38,0.6)' },
+  fieldBadge: {
+    marginTop: 1,
+    backgroundColor: colors.chipWash,
+    borderRadius: 999,
+    borderCurve: 'continuous',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeLabel: { fontSize: 12, fontWeight: '600', color: colors.secondary, includeFontPadding: false },
+  previewInput: { backgroundColor: colors.surface, borderColor: '#E6E8EC', justifyContent: 'center' },
+  placeholderText: { ...ui.body, color: colors.muted, includeFontPadding: false },
+  signatureGlyph: { color: colors.muted, fontSize: 20, includeFontPadding: false },
+  dividerLine: { height: 1, backgroundColor: '#E6E8EC' },
   dropdownLabel: { ...ui.body, color: colors.muted, flexShrink: 1, includeFontPadding: false },
 });

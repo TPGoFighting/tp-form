@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { ChevronRight, Search, X } from 'lucide-react-native';
 import { ActivityIndicator, FlatList, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { CeramicCard, IconCircleButton, PillButton, PressScale, StageBackground, StatusBadge } from '@/components/UiPrimitives';
+import { CeramicCard, IconCircleButton, PillButton, PressScale, StageBackground, StatusBadge, useInputFocus } from '@/components/UiPrimitives';
 import { brandAiCopy } from '@/lib/api';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 import { colors, hairlineWidth, typography } from '@/theme/tokens';
@@ -11,6 +11,7 @@ import { colors, hairlineWidth, typography } from '@/theme/tokens';
 export default function SearchScreen() {
   const router = useRouter();
   const { forms, loading, offline, error } = useWorkspaceStore();
+  const focus = useInputFocus(24);
   const [query, setQuery] = useState('');
   const [folder, setFolder] = useState<string | null>(null);
   const folders = [...new Set(forms.flatMap((form) => form.folder ? [form.folder] : []))];
@@ -25,11 +26,12 @@ export default function SearchScreen() {
       <SafeAreaView style={styles.safe}>
         <View style={styles.page}>
           <View style={styles.header}>
-            <View style={styles.search}>
-              <Search size={19} color={colors.muted} />
+            <View style={[styles.search, focus.surface]}>
+              <Search size={19} strokeWidth={1.7} color={colors.ink} />
               <TextInput autoFocus accessibilityLabel="搜索表单" placeholder="搜索表单" placeholderTextColor={colors.muted}
-                style={styles.input} value={query} onChangeText={setQuery} returnKeyType="search" />
-              {query ? <IconCircleButton label="清空搜索" style={styles.clear} onPress={() => setQuery('')}><X size={17} color={colors.secondary} /></IconCircleButton> : null}
+                style={styles.input} onFocus={focus.onFocus} onBlur={focus.onBlur} value={query} onChangeText={setQuery} returnKeyType="search" />
+              {query ? <IconCircleButton label="清空搜索" style={styles.clear} onPress={() => setQuery('')}><X size={17} color={colors.secondary} strokeWidth={1.7} /></IconCircleButton> : null}
+              {focus.ring}
             </View>
             <PillButton label="取消" onPress={() => router.canGoBack() ? router.back() : router.replace('/(app)')} />
           </View>
@@ -39,11 +41,11 @@ export default function SearchScreen() {
               <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
                 {[null, ...folders, ''].map((name) => (
                   <PillButton key={name ?? 'all-folders'} label={name === null ? '全部' : brandAiCopy(name || '未分组')}
-                    selected={folder === name} tone={folder === name ? 'accent' : 'neutral'} onPress={() => setFolder(name)} />
+                    selected={folder === name} tone={folder === name ? 'primary' : 'neutral'} onPress={() => setFolder(name)} />
                 ))}
               </ScrollView>
             }
-            ListEmptyComponent={loading ? <ActivityIndicator color={colors.sapphire} style={styles.empty} /> : (
+            ListEmptyComponent={loading ? <ActivityIndicator color={colors.ink} style={styles.empty} /> : (
               <Text style={styles.empty}>{offline && error ? brandAiCopy(error) : '暂无匹配表单'}</Text>
             )}
             renderItem={({ item }) => (
@@ -54,7 +56,7 @@ export default function SearchScreen() {
                     {item.folder ? <Text style={typography.secondary} numberOfLines={1}>{brandAiCopy(item.folder)}</Text> : null}
                   </View>
                   <StatusBadge status={item.status === 'published' && item.acceptingResponses === false ? 'paused' : item.status} />
-                  <ChevronRight size={17} color={colors.muted} />
+                  <ChevronRight size={17} color={colors.muted} strokeWidth={1.7} />
                 </PressScale>
               </CeramicCard>
             )}
@@ -69,7 +71,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   page: { flex: 1, alignSelf: 'center', width: '100%', maxWidth: 660, paddingHorizontal: 16, paddingTop: 9 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 },
-  search: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 8, paddingLeft: 13, borderRadius: 24, backgroundColor: colors.surface, borderWidth: hairlineWidth, borderColor: colors.hairline },
+  search: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', minHeight: 48, gap: 8, paddingLeft: 13, borderRadius: 24, borderCurve: 'continuous', backgroundColor: colors.surface, borderWidth: hairlineWidth, borderColor: colors.hairline },
   input: { flex: 1, minWidth: 0, minHeight: 44, paddingRight: 8, ...typography.body },
   clear: { borderWidth: 0, backgroundColor: 'transparent' },
   list: { gap: 8, paddingBottom: 15 },

@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, Eye, EyeOff } from 'lucide-react-native';
+import { Check, ChevronLeft, Eye, EyeOff } from 'lucide-react-native';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { IconCircleButton, PillButton, StageBackground } from '@/components/UiPrimitives';
+import { IconCircleButton, PillButton, StageBackground, useInputFocus } from '@/components/UiPrimitives';
 import { brandAiCopy } from '@/lib/api';
+import { haptics } from '@/lib/haptics';
 import { useAuthStore } from '@/stores/authStore';
-import { colors, hairlineWidth, typography } from '@/theme/tokens';
+import { colors, hairlineWidth, motion, typography } from '@/theme/tokens';
 
 export default function Register() {
   const router = useRouter();
@@ -16,6 +18,10 @@ export default function Register() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
+  const nameFocus = useInputFocus(16);
+  const workspaceFocus = useInputFocus(16);
+  const emailFocus = useInputFocus(16);
+  const passwordFocus = useInputFocus(16);
   const [error, setError] = useState('');
   const checks = [
     { label: '6+ 位', met: password.length >= 6 },
@@ -45,43 +51,51 @@ export default function Register() {
           <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
             <View style={styles.row}>
               <IconCircleButton label="返回" onPress={() => router.canGoBack() ? router.back() : router.replace('/(auth)/welcome')}>
-                <ChevronLeft size={21} color={colors.ink} />
+                <ChevronLeft size={21} color={colors.ink} strokeWidth={1.7} />
               </IconCircleButton>
               <Text accessibilityRole="header" style={typography.title}>创建账号</Text>
             </View>
             <View style={styles.row}>
               <View style={[styles.field, styles.column]}>
                 <Text style={styles.label}>姓名</Text>
-                <TextInput accessibilityLabel="姓名" autoComplete="name" value={name} onChangeText={setName} style={styles.input} />
+                <View>
+                  <TextInput accessibilityLabel="姓名" autoComplete="name" value={name} onChangeText={setName} onFocus={nameFocus.onFocus} onBlur={nameFocus.onBlur} style={[styles.input, nameFocus.surface]} />
+                  {nameFocus.ring}
+                </View>
               </View>
               <View style={[styles.field, styles.column]}>
                 <Text style={styles.label}>工作区</Text>
-                <TextInput accessibilityLabel="工作区，可选" placeholder="可选" placeholderTextColor={colors.muted}
-                  value={workspaceName} onChangeText={setWorkspaceName} style={styles.input} />
+                <View>
+                  <TextInput accessibilityLabel="工作区，可选" placeholder="可选" placeholderTextColor={colors.muted}
+                    value={workspaceName} onChangeText={setWorkspaceName} onFocus={workspaceFocus.onFocus} onBlur={workspaceFocus.onBlur} style={[styles.input, workspaceFocus.surface]} />
+                  {workspaceFocus.ring}
+                </View>
               </View>
             </View>
             <View style={styles.field}>
               <Text style={styles.label}>邮箱</Text>
-              <TextInput accessibilityLabel="邮箱" value={email} onChangeText={setEmail} autoComplete="email" autoCapitalize="none"
-                autoCorrect={false} keyboardType="email-address" style={styles.input} />
+              <View>
+                <TextInput accessibilityLabel="邮箱" value={email} onChangeText={setEmail} autoComplete="email" autoCapitalize="none"
+                  autoCorrect={false} keyboardType="email-address" onFocus={emailFocus.onFocus} onBlur={emailFocus.onBlur} style={[styles.input, emailFocus.surface]} />
+                {emailFocus.ring}
+              </View>
             </View>
             <View style={styles.field}>
               <Text style={styles.label}>密码</Text>
-              <View style={styles.password}>
+              <View style={[styles.password, passwordFocus.surface]}>
                 <TextInput accessibilityLabel="密码" value={password} onChangeText={setPassword} autoCapitalize="none"
-                  autoComplete="new-password" secureTextEntry={!visible} onSubmitEditing={() => void submit()} style={styles.passwordInput} />
+                  autoComplete="new-password" secureTextEntry={!visible} onSubmitEditing={() => void submit()} onFocus={passwordFocus.onFocus} onBlur={passwordFocus.onBlur} style={styles.passwordInput} />
                 <IconCircleButton label={visible ? '隐藏密码' : '显示密码'} style={styles.eye} onPress={() => setVisible(!visible)}>
-                  {visible ? <EyeOff size={18} color={colors.secondary} /> : <Eye size={18} color={colors.secondary} />}
+                  {visible ? <EyeOff size={18} color={colors.secondary} strokeWidth={1.7} /> : <Eye size={18} color={colors.secondary} strokeWidth={1.7} />}
                 </IconCircleButton>
+                {passwordFocus.ring}
               </View>
               <View style={styles.strength} accessibilityLabel={`密码强度 ${strength}/4`} accessible>
-                {[1, 2, 3, 4].map((level) => <View key={level} style={[styles.segment, level <= strength && styles.filled]} />)}
+                {[1, 2, 3, 4].map((level) => <StrengthSegment key={level} filled={level <= strength} color={strengthColors[strength]} />)}
               </View>
               <View style={styles.checks}>
                 {checks.map(({ label, met }) => (
-                  <View key={label} style={[styles.check, met && styles.met]}>
-                    <Text style={[styles.checkLabel, met && styles.metLabel]}>{label}</Text>
-                  </View>
+                  <PasswordCheck key={label} label={label} met={met} />
                 ))}
               </View>
             </View>
@@ -95,22 +109,58 @@ export default function Register() {
   );
 }
 
+const strengthColors = ['transparent', colors.danger, '#D97706', colors.sapphire, colors.obsidian];
+
+function StrengthSegment({ filled, color }: { filled: boolean; color: string }) {
+  const reduced = useReducedMotion();
+  const scale = useSharedValue(Number(filled));
+  useEffect(() => {
+    scale.set(reduced ? Number(filled) : withTiming(Number(filled), { duration: 180 }));
+  }, [filled, reduced, scale]);
+  const fill = useAnimatedStyle(() => ({ transform: [{ scaleX: scale.get() }] }));
+
+  return <View style={styles.segment}><Animated.View style={[styles.filled, { backgroundColor: color }, fill]} /></View>;
+}
+
+function PasswordCheck({ label, met }: { label: string; met: boolean }) {
+  const previous = useRef(met);
+  const reduced = useReducedMotion();
+  const scale = useSharedValue(Number(met));
+  useEffect(() => {
+    if (met && !previous.current) {
+      void haptics.selection();
+      scale.set(reduced ? 1 : withSpring(1, motion.pressOut));
+    } else if (!met) {
+      scale.set(0);
+    }
+    previous.current = met;
+  }, [met, reduced, scale]);
+
+  const pop = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
+  return (
+    <View style={[styles.check, met && styles.met]}>
+      {met && <Animated.View style={pop}><Check size={12} color={colors.surface} /></Animated.View>}
+      <Text style={[styles.checkLabel, met && styles.metLabel]}>{label}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  page: { alignSelf: 'center', width: '100%', maxWidth: 450, paddingHorizontal: 22, paddingVertical: 16, gap: 16 },
+  page: { alignSelf: 'center', width: '100%', maxWidth: 450, paddingHorizontal: 22, flexGrow: 1, justifyContent: 'center', paddingTop: 28, paddingBottom: 16, gap: 18 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   field: { gap: 6 },
   column: { flex: 1, minWidth: 0 },
-  label: { ...typography.secondary, fontWeight: '700' },
-  input: { minHeight: 50, borderRadius: 16, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surface, paddingHorizontal: 13, ...typography.body },
-  password: { flexDirection: 'row', alignItems: 'center', borderRadius: 16, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surface },
+  label: { ...typography.secondary, fontSize: 12.5, fontWeight: '600', paddingLeft: 2, includeFontPadding: false },
+  input: { minHeight: 50, borderRadius: 16, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surfaceSubtle, paddingHorizontal: 13, ...typography.body },
+  password: { flexDirection: 'row', alignItems: 'center', borderRadius: 16, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surfaceSubtle, borderCurve: 'continuous' },
   passwordInput: { flex: 1, minHeight: 50, minWidth: 0, paddingHorizontal: 13, ...typography.body },
   eye: { borderWidth: 0, backgroundColor: 'transparent', marginRight: 3 },
   strength: { flexDirection: 'row', gap: 4, paddingVertical: 3 },
-  segment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: '#D8E0EC' },
-  filled: { backgroundColor: colors.sapphire },
+  segment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: '#E4E6EC', overflow: 'hidden' },
+  filled: { ...StyleSheet.absoluteFillObject, borderRadius: 2, transformOrigin: 'left center' },
   checks: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center' },
-  check: { backgroundColor: colors.surface, borderColor: '#CBD5E1', borderWidth: hairlineWidth, borderRadius: 999, borderCurve: 'continuous',
+  check: { flexDirection: 'row', gap: 4, backgroundColor: colors.chipWash, borderColor: colors.hairline, borderWidth: hairlineWidth, borderRadius: 999, borderCurve: 'continuous',
     paddingHorizontal: 10, paddingVertical: 5, alignItems: 'center', justifyContent: 'center' },
   checkLabel: { ...typography.secondary, ...typography.numbers, includeFontPadding: false },
   met: { backgroundColor: colors.obsidian, borderColor: colors.obsidian },

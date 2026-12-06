@@ -2,12 +2,14 @@ import { Image } from 'expo-image';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Text, View } from 'react-native';
+import { Check } from 'lucide-react-native';
+import { ActivityIndicator, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import { Choices, Input, report, StudioScreen, ui } from '@/components/StudioPrimitives';
 import { AppModalSheet, CeramicCard, PillButton, PressScale, StatusBadge } from '@/components/UiPrimitives';
 import { SignaturePad } from '@/components/SignaturePad';
 import { api, apiAssetUrl } from '@/lib/api';
 import { brandImages } from '@/lib/assets';
+import { haptics } from '@/lib/haptics';
 import { decryptSubmissionPayload } from '@/shared/crypto';
 import { formatFieldValueForPiping } from '@/shared/piping';
 import { matchesSubmissionSearch } from '@/shared/submissionAnalytics';
@@ -168,9 +170,9 @@ export default function ResponsesScreen() {
       <PillButton label={selection?.size ? `批量删除 · ${selection.size}` : '批量删除'} tone="danger" disabled={!selection?.size || busy}
         onPress={() => setConfirm([...selection!])} />
       {devMode && <PillButton label="DSAR 合规" onPress={() => setPanel('dsar')} />}
-      {(devMode || encryptedCount > 0) && <PillButton label={`本地私钥解密${encryptedCount ? ' · ' + encryptedCount : ''}`} tone="accent" onPress={() => setPanel('decrypt')} />}
+      {(devMode || encryptedCount > 0) && <PillButton label={`本地私钥解密${encryptedCount ? ' · ' + encryptedCount : ''}`} tone="neutral" onPress={() => setPanel('decrypt')} />}
     </View>
-    {loadState === 'loading' && <ActivityIndicator color={colors.sapphire} />}
+    {loadState === 'loading' && <ActivityIndicator color={colors.ink} />}
     {loadState === 'error' && <PillButton label="重新加载" onPress={() => setReload((value) => value + 1)} />}
     {loadState === 'ready' && !filtered.length && <CeramicCard style={[ui.card, { alignItems: 'center' }]}>
       {!rows.length && <Image source={brandImages.emptyResponses} contentFit="contain" style={{ width: '100%', height: 190 }} />}
@@ -188,9 +190,14 @@ export default function ResponsesScreen() {
         const next = new Set(selection);
         if (next.has(row.id)) next.delete(row.id);
         else next.add(row.id);
+        void haptics.selection();
         setSelection(next);
-      }}><CeramicCard style={[ui.card, { borderColor: checked ? colors.sapphire : colors.hairline }]}>
-        <View style={ui.row}>{selection && <Text style={ui.body}>{checked ? '☑' : '□'}</Text>}
+      }}><CeramicCard style={[ui.card, checked && styles.checkedCard]}>
+        <View style={ui.row}>{selection && (
+          <View style={[styles.checkBox, checked && styles.checkBoxChecked]}>
+            {checked && <Check size={13} color={colors.surface} strokeWidth={2.6} />}
+          </View>
+        )}
           <Text style={[ui.body, ui.fill, { fontWeight: '700' }]} numberOfLines={1}>{title}</Text>
           <StatusBadge status={statusTone[row.status ?? 'new']} label={statusLabel(row.status)} />
         </View>
@@ -256,3 +263,22 @@ export default function ResponsesScreen() {
     </AppModalSheet>
   </StudioScreen>;
 }
+
+const styles = StyleSheet.create({
+  checkedCard: { borderWidth: 1.5, borderColor: colors.sapphire },
+  checkBox: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderCurve: 'continuous',
+    borderWidth: 1.5,
+    borderColor: '#B8BFC9',
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkBoxChecked: {
+    backgroundColor: colors.obsidian,
+    borderColor: colors.obsidian,
+  },
+});

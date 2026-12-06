@@ -155,7 +155,7 @@ export const SignaturePad = forwardRef<SignaturePadHandle, {
           onLayout={(event) => width.set(Math.max(1, event.nativeEvent.layout.width - 2 * hairlineWidth))} style={[styles.canvas, { height }]}>
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>
             <Svg width="100%" height="100%" viewBox="0 0 600 240" preserveAspectRatio="none">
-              <Line x1={35} x2={565} y1={190} y2={190} stroke={colors.iceBorder} strokeDasharray="6 5" />
+              <Line x1={35} x2={565} y1={190} y2={190} stroke="#D8DCE4" strokeDasharray="6 5" />
             </Svg>
           </View>
           <Svg ref={svg} width="100%" height="100%" viewBox="0 0 600 240" preserveAspectRatio="none">
@@ -178,6 +178,6 @@ export const SignaturePad = forwardRef<SignaturePadHandle, {
 
 const styles = StyleSheet.create({
   root: { gap: 8 },
-  canvas: { width: '100%', borderRadius: 17, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: hairlineWidth, borderColor: colors.iceBorder },
+  canvas: { width: '100%', borderRadius: 17, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: '#D8DCE4' },
   actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 6 },
 });

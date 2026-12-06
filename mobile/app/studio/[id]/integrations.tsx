@@ -129,7 +129,7 @@ export default function IntegrationsScreen() {
       <Toggle label="启用" value={sheets.enabled} onChange={(enabled) => setSheets({ enabled })} />
       <Input label="Spreadsheet ID" autoCapitalize="none" value={sheets.spreadsheetId} onChangeText={(spreadsheetId) => setSheets({ spreadsheetId })} />
       <View style={ui.wrap}>{fields.map((field, i) => (
-        <View key={field.id} style={{ backgroundColor: colors.sapphireWash, borderRadius: 9, borderCurve: 'continuous', padding: 7 }}>
+        <View key={field.id} style={{ backgroundColor: '#F2F3F6', borderRadius: 9, borderCurve: 'continuous', paddingHorizontal: 9, paddingVertical: 6 }}>
           <Text style={[ui.muted, { includeFontPadding: false }]}>
             {sheets.columnMap?.[field.id] || columnName(i)} · {field.label}
           </Text>

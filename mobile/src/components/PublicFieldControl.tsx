@@ -1,15 +1,16 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
-import { ChevronDown } from 'lucide-react-native';
+import { Check, ChevronDown } from 'lucide-react-native';
 import type { Dispatch, SetStateAction } from 'react';
 import { Linking, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 import { SignaturePad } from '@/components/SignaturePad';
 import { Input, makeId, report, ui } from '@/components/StudioPrimitives';
 import { AppModalSheet, PillButton, PressScale } from '@/components/UiPrimitives';
 import { api, apiAssetUrl } from '@/lib/api';
+import { haptics } from '@/lib/haptics';
 import { formatFieldValueForPiping } from '@/shared/piping';
 import type { FormField, FormSchema, PublicFormPayload, UploadedFileRef } from '@/shared/schema';
-import { colors } from '@/theme/tokens';
+import { colors, motion } from '@/theme/tokens';
 
 export type Answers = Record<string, unknown>;
 export const STRUCTURE_TYPES = new Set(['heading', 'paragraph', 'divider']);
@@ -116,6 +117,59 @@ export interface PublicFieldTheme {
   questionStyle: StyleProp<TextStyle>;
 }
 
+function TactileOptionRow({
+  label,
+  kind,
+  selected,
+  disabled,
+  isDark,
+  accent,
+  bodyStyle,
+  onPress,
+}: {
+  label: string;
+  kind: 'radio' | 'checkbox';
+  selected: boolean;
+  disabled?: boolean;
+  isDark: boolean;
+  accent: string;
+  bodyStyle: StyleProp<TextStyle>;
+  onPress: () => void;
+}) {
+  const fillColor = isDark ? accent : colors.obsidian;
+  return (
+    <PressScale
+      activeScale={motion.cardPressScale}
+      accessibilityRole={kind}
+      accessibilityState={{ checked: selected, selected, disabled }}
+      disabled={disabled}
+      onPress={() => {
+        void haptics.selection();
+        onPress();
+      }}
+      style={[
+        styles.optionRow,
+        isDark ? styles.optionRowDark : styles.optionRowLight,
+        selected && (isDark ? styles.optionRowDarkSelected : styles.optionRowLightSelected),
+      ]}
+    >
+      <View
+        style={[
+          kind === 'radio' ? styles.radioIndicator : styles.checkIndicator,
+          selected
+            ? { backgroundColor: fillColor, borderColor: fillColor }
+            : { borderColor: isDark ? 'rgba(255,255,255,0.34)' : '#B8BFC9' },
+        ]}
+      >
+        {selected && (kind === 'radio'
+          ? <View style={styles.radioDot} />
+          : <Check size={13} color={colors.surface} strokeWidth={2.6} />)}
+      </View>
+      <Text style={[bodyStyle, styles.optionText, selected && styles.optionTextSelected]}>{label}</Text>
+    </PressScale>
+  );
+}
+
 interface PublicFieldControlProps {
   field: FormField;
   formId: string;
@@ -151,7 +205,11 @@ export function PublicFieldControl({
   other, onOtherChange, onWrite, pipe, theme,
 }: PublicFieldControlProps) {
   const value = values[field.id];
-  const inputBoxStyle = { backgroundColor: theme.surface, borderRadius: theme.borderRadius };
+  const surfaceUpper = theme.surface.toUpperCase();
+  const isDark = surfaceUpper === colors.obsidian || surfaceUpper === colors.legacyObsidian || surfaceUpper === colors.legacyObsidianPressed;
+  const inputBoxStyle = isDark
+    ? { backgroundColor: 'rgba(255,255,255,0.06)', borderColor: 'rgba(255,255,255,0.16)', borderRadius: theme.borderRadius }
+    : { borderRadius: theme.borderRadius };
   const inputStyle = { ...inputBoxStyle, color: theme.textColor };
 
   const upload = async (photos: boolean) => {
@@ -210,7 +268,7 @@ export function PublicFieldControl({
       const label = pipe(selected ? value : field.placeholder || '选择选项');
       const labelColor = selected ? theme.textColor : colors.muted;
       return <PressScale style={[ui.input, ui.dropdown, inputBoxStyle]} accessibilityLabel={`${pipe(field.label)} · ${label}`}
-        accessibilityState={{ expanded: pickerFieldId === field.id }} onPress={() => onOpenPicker(field)}>
+        accessibilityState={{ expanded: pickerFieldId === field.id }} onPress={() => { void haptics.selection(); onOpenPicker(field); }}>
         <Text numberOfLines={1} style={[theme.bodyStyle, styles.selectLabel, { color: labelColor }]}>{label}</Text>
         <ChevronDown size={17} color={labelColor} />
       </PressScale>;
@@ -228,22 +286,41 @@ export function PublicFieldControl({
       return <View style={styles.stack}>
         {options.map((option) => {
           const chosen = selected.includes(option);
-          return <PillButton key={option} label={`${checkbox ? chosen ? '☑' : '□' : chosen ? '◉' : '○'}  ${pipe(option)}`} selected={chosen} tone={chosen ? 'accent' : 'neutral'}
-            disabled={!chosen && optionFull(payload, field, option)} onPress={() => {
-              if (checkbox) onWrite(field, chosen ? selected.filter((item) => item !== option) : [...selected, option]);
-              else {
-                onOtherChange((current) => { const copy = { ...current }; delete copy[field.id]; return copy; });
-                onWrite(field, option);
-              }
-            }} />;
+          return (
+            <TactileOptionRow
+              key={option}
+              label={pipe(option)}
+              kind={checkbox ? 'checkbox' : 'radio'}
+              selected={chosen}
+              disabled={!chosen && optionFull(payload, field, option)}
+              isDark={isDark}
+              accent={theme.accent}
+              bodyStyle={theme.bodyStyle}
+              onPress={() => {
+                if (checkbox) onWrite(field, chosen ? selected.filter((item) => item !== option) : [...selected, option]);
+                else {
+                  onOtherChange((current) => { const copy = { ...current }; delete copy[field.id]; return copy; });
+                  onWrite(field, option);
+                }
+              }}
+            />
+          );
         })}
         {field.meta?.allowOther && <>
-          <PillButton label="其他" selected={otherActive} tone={otherActive ? 'accent' : 'neutral'} onPress={() => {
-            if (otherActive) {
-              onOtherChange((current) => { const copy = { ...current }; delete copy[field.id]; return copy; });
-              onWrite(field, checkbox ? selected.filter((item) => options.includes(item)) : '');
-            } else changeOther('');
-          }} />
+          <TactileOptionRow
+            label="其他"
+            kind={checkbox ? 'checkbox' : 'radio'}
+            selected={otherActive}
+            isDark={isDark}
+            accent={theme.accent}
+            bodyStyle={theme.bodyStyle}
+            onPress={() => {
+              if (otherActive) {
+                onOtherChange((current) => { const copy = { ...current }; delete copy[field.id]; return copy; });
+                onWrite(field, checkbox ? selected.filter((item) => options.includes(item)) : '');
+              } else changeOther('');
+            }}
+          />
           {otherActive && <Input style={inputStyle} accessibilityLabel="其他选项" placeholder="其他" value={other[field.id] ?? customValue ?? ''} onChangeText={changeOther} />}
         </>}
       </View>;
@@ -251,8 +328,10 @@ export function PublicFieldControl({
     case 'rating': case 'nps':
       return <View style={ui.wrap}>{Array.from({ length: field.type === 'nps' ? 11 : field.meta?.maxRating ?? 5 }, (_, i) => {
         const score = field.type === 'nps' ? i : i + 1;
+        const active = score === Number(value);
         return <PillButton key={score} label={field.type === 'nps' ? String(score) : score <= Number(value) ? '★' : '☆'}
-          accessibilityLabel={field.type === 'nps' ? `${score} 分` : `${score} 星`} selected={score === Number(value)} tone={score === Number(value) ? 'accent' : 'neutral'} onPress={() => onWrite(field, score)} />;
+          accessibilityLabel={field.type === 'nps' ? `${score} 分` : `${score} 星`} selected={active} tone={active ? 'selected' : 'neutral'}
+          onPress={() => { void haptics.selection(); onWrite(field, score); }} />;
       })}</View>;
     case 'file': {
       const files = (Array.isArray(value) ? value : value ? [value] : []) as UploadedFileRef[];
@@ -271,8 +350,17 @@ export function PublicFieldControl({
     case 'consent': {
       const accepted = isRecord(value) && value.accepted === true;
       const label = pipe(field.meta?.consentText || '同意隐私政策');
-      return <PillButton label={`${accepted ? '☑' : '□'}  ${label}`} selected={accepted} tone={accepted ? 'accent' : 'neutral'}
-        onPress={() => onWrite(field, { accepted: !accepted, timestamp: !accepted ? new Date().toISOString() : undefined, policyVersion: field.meta?.policyVersion })} />;
+      return (
+        <TactileOptionRow
+          label={label}
+          kind="checkbox"
+          selected={accepted}
+          isDark={isDark}
+          accent={theme.accent}
+          bodyStyle={theme.bodyStyle}
+          onPress={() => onWrite(field, { accepted: !accepted, timestamp: !accepted ? new Date().toISOString() : undefined, policyVersion: field.meta?.policyVersion })}
+        />
+      );
     }
     case 'payment': {
       const amount = Number((field.meta?.amountFieldId ? values[field.meta.amountFieldId] : field.meta?.price) ?? 0);
@@ -280,11 +368,11 @@ export function PublicFieldControl({
       const currency = field.meta?.currency ?? schema.integrations?.stripe?.currency ?? 'CNY';
       const canTest = field.meta?.demoMode || (schema.integrations?.stripe?.enabled && schema.integrations.stripe.mode === 'test');
       const paid = isRecord(value) && value.amount === display && typeof value.intentId === 'string';
-      return <View style={styles.paymentBox}>
+      return <View style={[styles.paymentBox, isDark && styles.paymentBoxDark]}>
         {!!field.meta?.productName && <Text style={theme.bodyStyle}>{pipe(field.meta.productName)}</Text>}
         <Text style={[theme.questionStyle, styles.tabular]}>{currency} {display}</Text>
         {canTest || preview
-          ? <PillButton label={paid ? '已确认' : '确认金额'} tone="accent" disabled={paid || display === '—'} onPress={() => onWrite(field, { intentId: makeId('pi_demo'), amount: display, currency })} />
+          ? <PillButton label={paid ? '已确认' : '确认金额'} tone="primary" disabled={paid || display === '—'} onPress={() => { void haptics.selection(); onWrite(field, { intentId: makeId('pi_demo'), amount: display, currency }); }} />
           : <PillButton label="打开付款页面" onPress={() => void Linking.openURL(apiAssetUrl('/f/' + encodeURIComponent(formId))).catch(report)} />}
       </View>;
     }
@@ -301,10 +389,19 @@ export function PublicSelectSheet({ picker, payload, value, pipe, onSelect, onCl
   onClose: () => void;
 }) {
   return <AppModalSheet visible={Boolean(picker)} title={picker && pipe(picker.label)} onClose={onClose}>
-    {picker && <View style={styles.stack}>{(picker.options ?? []).map((option) =>
-      <PillButton key={option} label={pipe(option)} selected={value === option}
-        disabled={value !== option && optionFull(payload, picker, option)} tone={value === option ? 'accent' : 'neutral'}
-        onPress={() => { onSelect(picker, option); onClose(); }} />)}</View>}
+    {picker && <View style={styles.stack}>{(picker.options ?? []).map((option) => (
+      <TactileOptionRow
+        key={option}
+        label={pipe(option)}
+        kind="radio"
+        selected={value === option}
+        disabled={value !== option && optionFull(payload, picker, option)}
+        isDark={false}
+        accent={colors.obsidian}
+        bodyStyle={ui.body}
+        onPress={() => { onSelect(picker, option); onClose(); }}
+      />
+    ))}</View>}
   </AppModalSheet>;
 }
 
@@ -312,12 +409,74 @@ const styles = StyleSheet.create({
   stack: { gap: 8 },
   tabular: { fontVariant: ['tabular-nums'] },
   selectLabel: { flexShrink: 1, includeFontPadding: false },
+  optionRow: {
+    width: '100%',
+    minHeight: 46,
+    borderRadius: 14,
+    borderCurve: 'continuous',
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: 11,
+  },
+  optionRowLight: {
+    backgroundColor: colors.surfaceSubtle,
+    borderWidth: 1,
+    borderColor: colors.iceBorder,
+  },
+  optionRowLightSelected: {
+    backgroundColor: colors.surface,
+    borderWidth: 1.25,
+    borderColor: colors.obsidian,
+  },
+  optionRowDark: {
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.14)',
+  },
+  optionRowDarkSelected: {
+    backgroundColor: 'rgba(255,255,255,0.13)',
+    borderWidth: 1.25,
+    borderColor: colors.surface,
+  },
+  radioIndicator: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  radioDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+    backgroundColor: colors.surface,
+  },
+  checkIndicator: {
+    width: 20,
+    height: 20,
+    borderRadius: 6,
+    borderCurve: 'continuous',
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  optionText: { flex: 1, flexShrink: 1 },
+  optionTextSelected: { fontWeight: '600' },
   paymentBox: {
     padding: 14,
     borderRadius: 12,
     borderCurve: 'continuous',
     gap: 8,
     borderWidth: 1,
-    borderColor: colors.iceBorder,
+    borderColor: '#E2E5EB',
+  },
+  paymentBoxDark: {
+    borderColor: 'rgba(255,255,255,0.16)',
   },
 });

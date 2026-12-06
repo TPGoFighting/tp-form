@@ -43,9 +43,9 @@ export const PosterPreview = forwardRef<PosterPreviewHandle, SharePreviewSource 
 
   return (
     <View ref={node} collapsable={false} style={{ width, height: px(POSTER_HEIGHT) }} accessibilityLabel={`${share.cardTitle} 分享海报`}>
-      <LinearGradient colors={['#E8F0FB', '#F2F7FE', '#E2ECF9']} style={StyleSheet.absoluteFill} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} />
+      <LinearGradient colors={['#F2F3F6', '#F8F9FB', '#ECEEF2']} style={StyleSheet.absoluteFill} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} />
       <View style={[styles.paper, { margin: px(44), borderRadius: px(36), borderWidth: px(2) }]}>
-        <View style={[styles.cover, { height: px(388), borderTopLeftRadius: px(34), borderTopRightRadius: px(34) }]}>
+        <View style={[styles.cover, { height: px(446), borderTopLeftRadius: px(34), borderTopRightRadius: px(34) }]}>
           <Image
             key={share.coverKey}
             source={shareCovers[share.coverKey].wide}
@@ -64,23 +64,25 @@ export const PosterPreview = forwardRef<PosterPreviewHandle, SharePreviewSource 
             </View>
           </View>
         </View>
-        <View style={{ paddingHorizontal: px(52), paddingTop: px(13), gap: px(13) }}>
-          <Text allowFontScaling={false} numberOfLines={2} style={[styles.title, { fontSize: px(titleSize), lineHeight: px(titleSize * 1.22) }]}>{share.cardTitle}</Text>
-          <Text allowFontScaling={false} numberOfLines={3} style={[styles.description, { fontSize: px(23), lineHeight: px(32) }]}>{share.description}</Text>
-          <View style={[styles.chips, { gap: px(10) }]}>
-            {chips.map((chip) => (
-              <View key={chip} style={[styles.chip, { paddingHorizontal: px(12), paddingVertical: px(5), borderRadius: px(18), borderWidth: px(1) }]}>
-                <Text allowFontScaling={false} style={[styles.chipText, { fontSize: px(18) }]}>{chip}</Text>
-              </View>
-            ))}
+        <View style={[styles.content, { paddingHorizontal: px(52), paddingTop: px(22), paddingBottom: px(32), gap: px(18) }]}>
+          <View style={{ gap: px(14) }}>
+            <Text allowFontScaling={false} numberOfLines={2} style={[styles.title, { fontSize: px(titleSize), lineHeight: px(titleSize * 1.22) }]}>{share.cardTitle}</Text>
+            <Text allowFontScaling={false} numberOfLines={3} style={[styles.description, { fontSize: px(23), lineHeight: px(32) }]}>{share.description}</Text>
+            <View style={[styles.chips, { gap: px(10) }]}>
+              {chips.map((chip) => (
+                <View key={chip} style={[styles.chip, { paddingHorizontal: px(14), paddingVertical: px(6), borderRadius: px(18), borderWidth: px(1) }]}>
+                  <Text allowFontScaling={false} style={[styles.chipText, { fontSize: px(18) }]}>{chip}</Text>
+                </View>
+              ))}
+            </View>
           </View>
-        </View>
-        <View style={[styles.qrSection, { left: px(52), right: px(52), bottom: px(23), height: px(380), paddingTop: px(22), borderTopWidth: px(2) }]}>
-          <View style={[styles.qr, { borderRadius: px(26), width: px(249), height: px(249), borderWidth: px(2) }]}>
-            <QRCode value={url} ecl="M" size={px(212)} color={colors.obsidianPressed} backgroundColor={colors.surface} />
+          <View style={[styles.qrSection, { paddingTop: px(28), borderTopWidth: px(2) }]}>
+            <View style={[styles.qr, { borderRadius: px(26), width: px(266), height: px(266), borderWidth: px(2) }]}>
+              <QRCode value={url} ecl="M" size={px(228)} color={colors.obsidian} backgroundColor={colors.surface} />
+            </View>
+            <Text allowFontScaling={false} style={[styles.caption, { fontSize: px(22), marginTop: px(17) }]}>微信扫码或长按识别填写</Text>
+            <Text allowFontScaling={false} numberOfLines={1} style={[styles.url, { fontSize: px(16), marginTop: px(7) }]}>{url.replace(/^https?:\/\//i, '')}</Text>
           </View>
-          <Text allowFontScaling={false} style={[styles.caption, { fontSize: px(22), marginTop: px(17) }]}>微信扫码或长按识别填写</Text>
-          <Text allowFontScaling={false} numberOfLines={1} style={[styles.url, { fontSize: px(16), marginTop: px(7) }]}>{url.replace(/^https?:\/\//i, '')}</Text>
         </View>
       </View>
     </View>
@@ -88,21 +90,22 @@ export const PosterPreview = forwardRef<PosterPreviewHandle, SharePreviewSource 
 });
 
 const styles = StyleSheet.create({
-  paper: { flex: 1, backgroundColor: colors.surface, borderColor: colors.iceBorder },
-  cover: { backgroundColor: colors.sapphireWash, overflow: 'hidden' },
+  paper: { flex: 1, backgroundColor: colors.surface, borderColor: 'rgba(17,19,24,0.08)', borderCurve: 'continuous', overflow: 'hidden' },
+  cover: { backgroundColor: '#F2F3F6', overflow: 'hidden' },
   coverLabels: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   scrim: { position: 'absolute', bottom: 0, left: 0, right: 0 },
-  brand: { backgroundColor: colors.glass, flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
-  brandText: { fontWeight: '700', color: colors.ink },
-  badge: { justifyContent: 'center', backgroundColor: colors.sapphire },
-  badgeText: { fontWeight: '700', color: colors.surface },
+  brand: { backgroundColor: colors.glass, borderCurve: 'continuous', flexDirection: 'row', justifyContent: 'center', alignItems: 'center' },
+  brandText: { fontWeight: '700', color: colors.ink, includeFontPadding: false },
+  badge: { justifyContent: 'center', backgroundColor: colors.obsidian, borderCurve: 'continuous' },
+  badgeText: { fontWeight: '700', color: colors.surface, includeFontPadding: false },
+  content: { flex: 1, justifyContent: 'space-between' },
   title: { color: colors.ink, fontWeight: '700' },
   description: { color: colors.secondary },
   chips: { flexDirection: 'row', flexWrap: 'wrap' },
-  chip: { backgroundColor: colors.sapphireWash, borderColor: colors.iceBorder },
-  chipText: { color: colors.sapphire, fontWeight: '600', fontVariant: ['tabular-nums'] },
-  qrSection: { position: 'absolute', alignItems: 'center', borderColor: colors.iceBorder, borderStyle: 'dashed' },
-  qr: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderColor: colors.iceBorder },
-  caption: { color: colors.ink, fontWeight: '600' },
-  url: { color: colors.muted, textAlign: 'center', width: '100%' },
+  chip: { backgroundColor: '#F2F3F6', borderColor: '#E4E6EC', borderCurve: 'continuous' },
+  chipText: { color: colors.secondary, fontWeight: '600', fontVariant: ['tabular-nums'], includeFontPadding: false },
+  qrSection: { alignItems: 'center', borderColor: '#D8DCE3', borderStyle: 'dashed' },
+  qr: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderColor: '#D8DCE3', borderCurve: 'continuous' },
+  caption: { color: colors.ink, fontWeight: '600', includeFontPadding: false },
+  url: { color: colors.muted, textAlign: 'center', width: '100%', includeFontPadding: false },
 });

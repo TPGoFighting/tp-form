@@ -10,7 +10,7 @@ export async function capturePoster(view: View, width: number, height: number, r
     scale: width / bounds.width,
     width: bounds.width,
     height: bounds.height,
-    backgroundColor: '#EEF3FA',
+    backgroundColor: '#F5F6F8',
     logging: false,
   });
   let canvas = rendered;

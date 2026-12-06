@@ -1,8 +1,11 @@
 import { Image } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Platform, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Animated, {
+  Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming,
+} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   isRecord, normalizedInputs, PublicFieldControl, PublicSelectSheet, splitCards, STRUCTURE_TYPES, validateField,
@@ -12,6 +15,7 @@ import { PublicBlockedCard, PublicReceiptCard } from '@/components/PublicReceipt
 import { coverSource, makeId, report, Toggle, ui } from '@/components/StudioPrimitives';
 import { CeramicCard, PillButton, StageBackground } from '@/components/UiPrimitives';
 import { api, ApiError, apiAssetUrl, brandAiCopy } from '@/lib/api';
+import { haptics } from '@/lib/haptics';
 import { readLocal, removeLocal, scopedKey, writeLocal } from '@/lib/storage';
 import { encryptSubmissionPayload } from '@/shared/crypto';
 import { evaluateLogic, getNextPageIndex } from '@/shared/logicEngine';
@@ -20,7 +24,7 @@ import type { FormField, PublicFormPayload, SubmissionRecord } from '@/shared/sc
 import { useAiStore } from '@/stores/aiStore';
 import { hydrateDevMode, resolveApiBase } from '@/stores/devModeStore';
 import { useEditorStore } from '@/stores/editorStore';
-import { colors, hairlineWidth } from '@/theme/tokens';
+import { colors, motion } from '@/theme/tokens';
 
 type Position = { page: number; card: number };
 type Draft = { version: number; answers: Answers; trail: Position[]; position: Position; privacy: boolean };
@@ -36,6 +40,81 @@ function deviceId() {
     await writeLocal(DEVICE_KEY, id).catch(() => {});
     return id;
   });
+}
+
+function SpringProgressBar({ progress, accent, isDark }: { progress: number; accent: string; isDark: boolean }) {
+  const reduced = useReducedMotion();
+  const [trackWidth, setTrackWidth] = useState(0);
+  const clamped = Math.max(0, Math.min(1, progress));
+  const value = useSharedValue(clamped);
+
+  useEffect(() => {
+    value.set(reduced ? clamped : withSpring(clamped, motion.progress));
+  }, [clamped, reduced, value]);
+
+  const fillStyle = useAnimatedStyle(() => {
+    const scale = value.get();
+    return {
+      opacity: trackWidth > 0 ? 1 : 0,
+      transform: [
+        { translateX: -(1 - scale) * (trackWidth / 2) },
+        { scaleX: scale },
+      ],
+    };
+  }, [trackWidth]);
+
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityValue={{ now: Math.round(clamped * 100), min: 0, max: 100 }}
+      onLayout={({ nativeEvent }) => setTrackWidth(nativeEvent.layout.width)}
+      style={[styles.progressTrack, isDark && styles.progressTrackDark]}
+    >
+      <Animated.View style={[styles.progressFill, { backgroundColor: accent }, fillStyle]} />
+    </View>
+  );
+}
+
+function StepTransition({ direction, animate, children }: { direction: 1 | -1; animate: boolean; children: ReactNode }) {
+  const reduced = useReducedMotion();
+  const shouldAnimate = animate && !reduced;
+  const translateX = useSharedValue(shouldAnimate ? direction * 14 : 0);
+  const opacity = useSharedValue(shouldAnimate ? 0 : 1);
+
+  useEffect(() => {
+    if (!shouldAnimate) return;
+    translateX.set(withTiming(0, { duration: 220, easing: Easing.out(Easing.cubic) }));
+    opacity.set(withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) }));
+  }, [opacity, shouldAnimate, translateX]);
+
+  const style = useAnimatedStyle(() => ({
+    opacity: opacity.get(),
+    transform: [{ translateX: translateX.get() }],
+  }));
+
+  return <Animated.View style={[styles.stepGroup, style]}>{children}</Animated.View>;
+}
+
+function ShakeWrapper({ hasError, shakeTick, children }: { hasError: boolean; shakeTick: number; children: ReactNode }) {
+  const reduced = useReducedMotion();
+  const offset = useSharedValue(0);
+
+  useEffect(() => {
+    if (!hasError || !shakeTick || reduced) return;
+    offset.set(withSequence(
+      withTiming(-5, { duration: 40 }),
+      withTiming(5, { duration: 48 }),
+      withTiming(-3, { duration: 48 }),
+      withTiming(3, { duration: 48 }),
+      withTiming(0, { duration: 56 }),
+    ));
+  }, [hasError, offset, reduced, shakeTick]);
+
+  const style = useAnimatedStyle(() => ({
+    transform: [{ translateX: offset.get() }],
+  }));
+
+  return <Animated.View style={style}>{children}</Animated.View>;
 }
 
 export default function PublicFormRoute() {
@@ -67,6 +146,9 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
   const [uploading, setUploading] = useState<string>();
   const [picker, setPicker] = useState<FormField>();
   const [other, setOther] = useState<Record<string, string>>({});
+  const [shakeTick, setShakeTick] = useState(0);
+  const [stepDirection, setStepDirection] = useState<1 | -1>(1);
+  const [hasStepped, setHasStepped] = useState(false);
   const scroll = useRef<ScrollView>(null);
   const start = useRef(0);
   const sessionId = useRef(makeId('session'));
@@ -201,12 +283,19 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
     setErrors((current) => ({ ...current, [field.id]: '' }));
     setSubmitError('');
   };
-  const goTo = (target: Position) => { setPosition(target); setSubmitError(''); scroll.current?.scrollTo({ y: 0, animated: false }); };
+  const goTo = (target: Position, direction: 1 | -1 = 1) => {
+    setStepDirection(direction);
+    setHasStepped(true);
+    setPosition(target);
+    setSubmitError('');
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  };
   const back = () => {
     const previous = trail.at(-1);
     if (!previous) return;
+    void haptics.selection();
     setTrail((current) => current.slice(0, -1));
-    goTo(previous);
+    goTo(previous, -1);
   };
   const required = (field: FormField) => Boolean(field.required || logic?.requiredFieldIds.has(field.id) || (field.type === 'consent' && schema?.security?.gdprConsentRequired));
   const validateFields = (fields: FormField[]) => Object.fromEntries(fields
@@ -226,13 +315,15 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
     const problems = validateFields(shown);
     if (Object.keys(problems).length) {
       setErrors(problems);
+      setShakeTick((tick) => tick + 1);
+      void haptics.error();
       for (const fieldId of Object.keys(problems)) track('validation_error', { pageId: page?.id, fieldId });
       return;
     }
     const loop = next && (next.page !== position.page || next.card <= position.card)
       && [...trail, position].some((step) => step.page === next.page && step.card === next.card);
-    if (loop) { setSubmitError('检测到跳页循环'); return; }
-    if (next) { setTrail((current) => [...current, { page: position.page, card: cardIndex }]); goTo(next); return; }
+    if (loop) { setSubmitError('检测到跳页循环'); setShakeTick((tick) => tick + 1); void haptics.error(); return; }
+    if (next) { void haptics.selection(); setTrail((current) => [...current, { page: position.page, card: cardIndex }]); goTo(next, 1); return; }
 
     const path = new Set<number>();
     let pageIndex: number | '__SUBMIT__' = 0;
@@ -249,13 +340,17 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
       const badPosition = { page: index, card: Math.max(0, card) };
       const earlier = trail.findIndex((step) => step.page === badPosition.page && step.card === badPosition.card);
       if (earlier >= 0) setTrail(trail.slice(0, earlier));
-      goTo(badPosition);
+      goTo(badPosition, -1);
       setErrors(finalErrors);
+      setShakeTick((tick) => tick + 1);
+      void haptics.error();
       return;
     }
     const hasConsentField = reachableFields.some((field) => field.type === 'consent' && !logic.hiddenFieldIds.has(field.id));
     if (schema.security?.gdprConsentRequired && !hasConsentField && !privacy) {
       setSubmitError(schema.security.e2eeEnabled ? '请确认同意隐私政策' : '该表单缺少隐私同意题');
+      setShakeTick((tick) => tick + 1);
+      void haptics.error();
       return;
     }
     if (preview) { setReceipt('preview'); scroll.current?.scrollTo({ y: 0, animated: false }); return; }
@@ -311,7 +406,11 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
   const accent = schema?.theme?.accentColor || colors.sapphire;
   const surface = schema?.theme?.surfaceColor || colors.surface;
   const background = schema?.theme?.backgroundColor || colors.stage;
-  const defaultBackground = [colors.stage, '#F8FAFC'].includes(background.toUpperCase());
+  const bgUpper = background.toUpperCase();
+  const surfaceUpper = surface.toUpperCase();
+  const defaultBackground = ([colors.stage, colors.legacyStage, '#F8FAFC'] as readonly string[]).includes(bgUpper);
+  const isDarkStage = ([colors.obsidian, colors.obsidianPressed, colors.legacyObsidian, colors.legacyObsidianPressed] as readonly string[]).includes(bgUpper);
+  const isDarkSurface = ([colors.obsidian, colors.obsidianPressed, colors.legacyObsidian, colors.legacyObsidianPressed] as readonly string[]).includes(surfaceUpper);
   const sizeOffset = schema?.theme?.fontScale === 'comfortable' ? 2 : schema?.theme?.fontScale === 'compact' ? -1 : 0;
   const bodyStyle = [ui.body, { color: textColor, fontSize: 15 + sizeOffset }];
   const questionStyle = [ui.title, { color: textColor, fontSize: 19 + sizeOffset }];
@@ -324,20 +423,22 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
   const wholeFormConsent = Boolean(schema?.security?.gdprConsentRequired && schema.security.e2eeEnabled && !schema.pages.flatMap((item) => item.fields)
     .some((field) => field.type === 'consent' && !logic?.hiddenFieldIds.has(field.id)));
   const unlock = () => { setCredential(password); setAttempt((value) => value + 1); };
-  const pageTitleColor = background === surface ? textColor : background === colors.obsidianPressed ? colors.surface : colors.ink;
-  const pageDescColor = background === colors.obsidianPressed ? colors.surface : colors.ink;
+  const pageTitleColor = background === surface ? textColor : isDarkStage ? colors.surface : colors.ink;
+  const pageDescColor = isDarkStage ? colors.surface : colors.secondary;
+  const paragraphColor = isDarkStage ? 'rgba(255,255,255,0.74)' : colors.secondary;
 
   return <StageBackground style={ui.fill}>
     <SafeAreaView style={[ui.fill, { backgroundColor: defaultBackground ? 'transparent' : background }]}>
-      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scrollContent, isCard && styles.scrollContentCard]}>
+      <ScrollView ref={scroll} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.scrollContent, isCard && styles.scrollContentCard]}>
         {preview && <View style={ui.row}>
           <PillButton label="返回编辑" icon={<ChevronLeft size={17} color={colors.ink} />} onPress={() => router.canGoBack()
             ? router.back() : router.replace({ pathname: '/studio/[id]', params: { id } })} />
           <View style={styles.previewBadge}>
-            <Text style={[ui.muted, styles.noFontPadding]}>预览模式</Text>
+            <View style={styles.previewDot} />
+            <Text style={styles.previewBadgeText}>预览模式</Text>
           </View>
         </View>}
-        {loading ? <ActivityIndicator color={accent} />
+        {loading ? <ActivityIndicator color={colors.ink} />
           : locked ? <PublicBlockedCard kind="locked" surface={surface} questionStyle={questionStyle} password={password} loadError={loadError} onPasswordChange={setPassword} onUnlock={unlock} />
           : closed ? <PublicBlockedCard kind="closed" surface={surface} questionStyle={questionStyle}
               message={pipe(schema?.settings?.closedMessage || (payload?.isFull ? '收集份数已满' : payload?.notYetOpen ? '表单尚未开放' : '该表单已暂停收集'))} />
@@ -347,35 +448,56 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
             <CeramicCard style={surfaceCard}>
               {cover ? <Image source={cover} style={styles.coverImage} contentFit="cover" />
                 : schema.cover && ['solid', 'gradient'].includes(schema.cover.style) && <View style={[styles.coverFallback, { backgroundColor: accent }]} />}
-              <Text style={[questionStyle, styles.formTitle, { fontSize: 27 + sizeOffset }]}>{pipe(schema.title)}</Text>
+              <Text style={[questionStyle, styles.formTitle, { fontSize: 23 + sizeOffset, lineHeight: 30 + sizeOffset }]}>{pipe(schema.title)}</Text>
               {!!schema.description && <Text style={bodyStyle}>{pipe(schema.description)}</Text>}
-              {schema.settings?.showProgressBar !== false && schema.pages.length > 0 && <>
-                <Text style={bodyStyle}>{position.page + 1} / {schema.pages.length}{isCard && cardGroups.length ? ` · ${cardIndex + 1} / ${cardGroups.length}` : ''}</Text>
-                <View accessibilityRole="progressbar" accessibilityValue={{ now: Math.round(progress * 100), min: 0, max: 100 }} style={styles.progressTrack}>
-                  <View style={[styles.progressFill, { width: `${progress * 100}%`, backgroundColor: accent }]} />
+              {schema.settings?.showProgressBar !== false && schema.pages.length > 0 && (
+                <View style={styles.progressBlock}>
+                  <Text style={styles.progressCaption}>
+                    {position.page + 1} / {schema.pages.length}{isCard && cardGroups.length ? ` · ${cardIndex + 1} / ${cardGroups.length}` : ''}
+                  </Text>
+                  <SpringProgressBar progress={progress} accent={accent} isDark={isDarkSurface} />
                 </View>
-              </>}
+              )}
               {restored && <View style={ui.row}><Text style={bodyStyle}>已恢复草稿</Text><PillButton label="清空" onPress={() => void clear()} /></View>}
             </CeramicCard>
-            {page && (schema.pages.length > 1 || page.description) && <View style={styles.pageHeader}>
-              <Text style={[questionStyle, { color: pageTitleColor }]}>{pipe(page.title)}</Text>
-              {!!page.description && <Text style={[bodyStyle, { color: pageDescColor }]}>{pipe(page.description)}</Text>}
-            </View>}
-            {shown.map((field) => field.type === 'divider'
-              ? <View key={field.id} style={styles.divider} />
-              : <CeramicCard key={field.id} style={[surfaceCard, errors[field.id] && styles.errorCard]}>
-                <Text style={field.type === 'paragraph' ? bodyStyle : questionStyle}>{pipe(field.label)}
-                  {!STRUCTURE_TYPES.has(field.type) && required(field) && <Text style={styles.errorText}> *</Text>}</Text>
-                {!!field.meta?.description && <Text style={bodyStyle}>{pipe(field.meta.description)}</Text>}
-                <PublicFieldControl field={field} formId={id} schema={schema} payload={payload} answers={answers} values={values}
-                  computedValue={logic?.computedValues[field.id]} preview={preview} uploadingFieldId={uploading} onUploadingChange={setUploading}
-                  pickerFieldId={picker?.id} onOpenPicker={setPicker} other={other} onOtherChange={setOther} onWrite={write} pipe={pipe} theme={fieldTheme} />
-                {!!errors[field.id] && <Text style={styles.errorText}>{pipe(errors[field.id])}</Text>}
-              </CeramicCard>)}
-            {wholeFormConsent && !next && <CeramicCard style={surfaceCard}><Toggle label="同意隐私政策" value={privacy} onChange={setPrivacy} /></CeramicCard>}
-            {!!submitError && <CeramicCard style={surfaceCard}><Text style={styles.errorText}>{submitError}</Text></CeramicCard>}
-            {!preview && schema.security?.e2eeEnabled && !globalThis.crypto?.subtle && <PillButton label="在浏览器中安全填写" tone="accent"
-              onPress={() => void Linking.openURL(apiAssetUrl('/f/' + encodeURIComponent(id))).catch(report)} />}
+            <StepTransition key={`${position.page}:${cardIndex}`} direction={stepDirection} animate={hasStepped}>
+              {page && (schema.pages.length > 1 || page.description) && <View style={styles.pageHeader}>
+                <Text style={[questionStyle, { color: pageTitleColor }]}>{pipe(page.title)}</Text>
+                {!!page.description && <Text style={[bodyStyle, { color: pageDescColor }]}>{pipe(page.description)}</Text>}
+              </View>}
+              {shown.map((field) => {
+                if (field.type === 'divider') return <View key={field.id} style={styles.divider} />;
+                if (field.type === 'paragraph') {
+                  return (
+                    <View key={field.id} style={styles.paragraphBlock}>
+                      <Text style={[styles.paragraphText, { color: paragraphColor, fontSize: 14.5 + sizeOffset }]}>{pipe(field.label)}</Text>
+                      {!!field.meta?.description && <Text style={[styles.paragraphText, { color: paragraphColor, fontSize: 13.5 + sizeOffset }]}>{pipe(field.meta.description)}</Text>}
+                    </View>
+                  );
+                }
+                return (
+                  <ShakeWrapper key={field.id} hasError={Boolean(errors[field.id])} shakeTick={shakeTick}>
+                    <CeramicCard style={[surfaceCard, errors[field.id] && styles.errorCard]}>
+                      <Text style={questionStyle}>{pipe(field.label)}
+                        {!STRUCTURE_TYPES.has(field.type) && required(field) && <Text style={styles.requiredMark}> *</Text>}</Text>
+                      {!!field.meta?.description && <Text style={bodyStyle}>{pipe(field.meta.description)}</Text>}
+                      <PublicFieldControl field={field} formId={id} schema={schema} payload={payload} answers={answers} values={values}
+                        computedValue={logic?.computedValues[field.id]} preview={preview} uploadingFieldId={uploading} onUploadingChange={setUploading}
+                        pickerFieldId={picker?.id} onOpenPicker={setPicker} other={other} onOtherChange={setOther} onWrite={write} pipe={pipe} theme={fieldTheme} />
+                      {!!errors[field.id] && <Text style={styles.errorText}>{pipe(errors[field.id])}</Text>}
+                    </CeramicCard>
+                  </ShakeWrapper>
+                );
+              })}
+              {wholeFormConsent && !next && <CeramicCard style={surfaceCard}><Toggle inverse={isDarkSurface} label="同意隐私政策" value={privacy} onChange={setPrivacy} /></CeramicCard>}
+              {!!submitError && (
+                <ShakeWrapper hasError shakeTick={shakeTick}>
+                  <CeramicCard style={[surfaceCard, styles.errorCard]}><Text style={styles.errorText}>{submitError}</Text></CeramicCard>
+                </ShakeWrapper>
+              )}
+              {!preview && schema.security?.e2eeEnabled && !globalThis.crypto?.subtle && <PillButton label="在浏览器中安全填写" tone="neutral"
+                onPress={() => void Linking.openURL(apiAssetUrl('/f/' + encodeURIComponent(id))).catch(report)} />}
+            </StepTransition>
             <View style={ui.row}>
               {!!trail.length && <PillButton label="上一步" disabled={busy} onPress={back} />}
               <PillButton style={ui.fill} label={busy ? '提交中…' : next ? '下一步' : pipe(schema.submitLabel || '提交')} tone="primary"
@@ -391,18 +513,38 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
 const styles = StyleSheet.create({
   scrollContent: { width: '100%', maxWidth: 680, alignSelf: 'center', padding: 16, paddingTop: 16, paddingBottom: 48, gap: 14 },
   scrollContentCard: { maxWidth: 520, paddingTop: 28 },
+  stepGroup: { gap: 14 },
   previewBadge: {
-    minHeight: 32, paddingHorizontal: 10, justifyContent: 'center', backgroundColor: colors.sapphireWash,
-    borderRadius: 999, borderCurve: 'continuous', borderWidth: hairlineWidth, borderColor: colors.iceBorder,
+    minHeight: 32,
+    paddingHorizontal: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(17,19,24,0.055)',
+    borderRadius: 999,
+    borderCurve: 'continuous',
   },
-  noFontPadding: { includeFontPadding: false },
-  coverImage: { height: 120, borderRadius: 14 },
-  coverFallback: { height: 92, borderRadius: 14 },
+  previewDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.sapphire },
+  previewBadgeText: { fontSize: 12.5, fontWeight: '600', color: colors.ink, includeFontPadding: false },
+  coverImage: { height: 136, borderRadius: 16, borderCurve: 'continuous' },
+  coverFallback: { height: 92, borderRadius: 16, borderCurve: 'continuous' },
   formTitle: { letterSpacing: -0.8 },
-  progressTrack: { height: 6, backgroundColor: colors.sapphireWash, borderRadius: 4 },
-  progressFill: { height: 6, borderRadius: 4 },
+  progressBlock: { gap: 6 },
+  progressCaption: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.muted,
+    fontVariant: ['tabular-nums'],
+    includeFontPadding: false,
+  },
+  progressTrack: { height: 4, backgroundColor: 'rgba(17,19,24,0.07)', borderRadius: 2, overflow: 'hidden' },
+  progressTrackDark: { backgroundColor: 'rgba(255,255,255,0.14)' },
+  progressFill: { width: '100%', height: 4, borderRadius: 2 },
   pageHeader: { gap: 5 },
-  divider: { height: 1, backgroundColor: colors.iceBorder },
+  paragraphBlock: { paddingHorizontal: 4, paddingVertical: 2, gap: 4 },
+  paragraphText: { lineHeight: 22 },
+  divider: { height: 1, backgroundColor: '#E6E8EC' },
+  requiredMark: { color: 'rgba(220,38,38,0.55)' },
   errorCard: { borderColor: colors.danger },
   errorText: { color: colors.danger },
 });

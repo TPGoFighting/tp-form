@@ -1,6 +1,7 @@
 import { Redirect, Stack, useGlobalSearchParams, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AiAssistantSheet } from '@/components/AiAssistantSheet';
 import { FieldPickerSheet, createField } from '@/components/FieldPickerSheet';
@@ -40,6 +41,7 @@ function StudioSession() {
   const orb = useAiStore((s) => s.activeThreadId === id ? s.streamingState : 'idle');
   const [sheet, setSheet] = useState<'field' | 'ai' | null>(null);
   const [resolving, setResolving] = useState(false);
+  const reduced = useReducedMotion();
 
   const assistant = useCallback(() => setSheet('ai'), []);
   useEffect(() => {
@@ -76,10 +78,10 @@ function StudioSession() {
     : segment ?? 'canvas';
 
   return <Studio.Provider value={{ id, add: () => setSheet('field'), assistant }}>
-    <Stack screenOptions={{ headerShown: false, animation: 'none' }} />
+    <Stack screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'fade', animationDuration: 140 }} />
     {!schema && <StageBackground style={StyleSheet.absoluteFill}>
       <SafeAreaView style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12 }}>
-        {hydrated && !canLoad ? <PillButton label="登录" tone="primary" onPress={() => router.replace('/(auth)/login')} /> : error ? <><Text style={ui.body}>{brandAiCopy(error)}</Text><PillButton label="重试" onPress={() => void useEditorStore.getState().loadForm(id)} /></> : <ActivityIndicator color={colors.sapphire} />}
+        {hydrated && !canLoad ? <PillButton label="登录" tone="primary" onPress={() => router.replace('/(auth)/login')} /> : error ? <><Text style={ui.body}>{brandAiCopy(error)}</Text><PillButton label="重试" onPress={() => void useEditorStore.getState().loadForm(id)} /></> : <ActivityIndicator color={colors.ink} />}
         <PillButton label="返回" onPress={() => router.replace('/(app)')} />
       </SafeAreaView>
     </StageBackground>}

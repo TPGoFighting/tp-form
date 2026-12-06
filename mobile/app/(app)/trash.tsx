@@ -41,7 +41,7 @@ export default function Trash() {
         <View style={styles.page}>
           <View style={styles.header}>
             <IconCircleButton label="返回" onPress={() => router.canGoBack() ? router.back() : router.replace('/(app)/settings')}>
-              <ChevronLeft size={21} color={colors.ink} />
+              <ChevronLeft size={21} color={colors.ink} strokeWidth={1.7} />
             </IconCircleButton>
             <Text accessibilityRole="header" style={typography.title}>回收站</Text>
             <View style={styles.countBadge}>
@@ -49,10 +49,10 @@ export default function Trash() {
             </View>
           </View>
           <FlatList data={trashForms} keyExtractor={(item) => item.id} contentContainerStyle={styles.rows}
-            refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void fetchForms()} tintColor={colors.sapphire} colors={[colors.sapphire]} />}
-            ListEmptyComponent={loading ? <ActivityIndicator color={colors.sapphire} style={styles.empty} /> : (
+            refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void fetchForms()} tintColor={colors.ink} colors={[colors.ink]} />}
+            ListEmptyComponent={loading ? <ActivityIndicator color={colors.ink} style={styles.empty} /> : (
               <CeramicCard style={styles.empty}>
-                <Trash2 size={30} color={colors.sapphire} strokeWidth={1.5} />
+                <Trash2 size={30} color="#9AA1AE" strokeWidth={1.5} />
                 <Text style={typography.title}>{offline && error ? '无法读取回收站' : '回收站为空'}</Text>
               </CeramicCard>
             )}
@@ -60,7 +60,7 @@ export default function Trash() {
               <CeramicCard style={styles.card}>
                 <Text style={styles.name} numberOfLines={2}>{brandAiCopy(item.title)}</Text>
                 <View style={styles.actions}>
-                  <PillButton label="恢复" tone="accent" disabled={busy} onPress={() => void apply(item)} />
+                  <PillButton label="恢复" tone="neutral" disabled={busy} onPress={() => void apply(item)} />
                   <PillButton label="彻底删除" tone="danger" disabled={busy} onPress={() => setConfirm(item)} />
                 </View>
               </CeramicCard>
@@ -87,8 +87,8 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   page: { flex: 1, width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 13 },
-  countBadge: { backgroundColor: colors.sapphireWash, borderRadius: 99, borderCurve: 'continuous', paddingHorizontal: 8, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
-  count: { ...typography.numbers, color: colors.sapphire, fontWeight: '700', includeFontPadding: false },
+  countBadge: { backgroundColor: '#ECEDF1', borderRadius: 99, borderCurve: 'continuous', paddingHorizontal: 8, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
+  count: { ...typography.numbers, color: colors.secondary, fontWeight: '700', includeFontPadding: false },
   rows: { gap: 8, paddingBottom: 18 },
   card: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 10 },
   name: { ...typography.body, fontWeight: '700', flex: 1, minWidth: 105 },

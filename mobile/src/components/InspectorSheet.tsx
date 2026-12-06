@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { ArrowDown, ArrowUp, ChevronDown, Minus, Plus, Trash2 } from 'lucide-react-native';
 import {
   buildFormulaBlocks, evaluatePreview, formulaSymbols, parseFormulaBlocks, type FormulaBlocks, type FormulaOperator,
@@ -9,7 +9,7 @@ import type { FieldMeta, FieldValidation, FormField } from '../shared/schema';
 import { useDevModeStore } from '../stores/devModeStore';
 import { colors, hairlineWidth, typography } from '../theme/tokens';
 import { AppModalSheet, IconCircleButton, PillButton, SegmentedControl } from './UiPrimitives';
-import { Choices, Toggle } from './StudioPrimitives';
+import { Choices, Input, Toggle } from './StudioPrimitives';
 import { fieldTypeLabel } from './FieldPickerSheet';
 
 const formats = [
@@ -37,15 +37,6 @@ function Label({ children }: { children: ReactNode }) {
   return <Text style={styles.label}>{children}</Text>;
 }
 
-function Input({ label, style, ...props }: TextInputProps & { label: string }) {
-  return (
-    <View style={styles.group}>
-      <Label>{label}</Label>
-      <TextInput accessibilityLabel={label} placeholderTextColor={colors.muted} {...props} style={[styles.input, style]} />
-    </View>
-  );
-}
-
 function Stepper({ label, value, onChange, minimum = Number.NEGATIVE_INFINITY, maximum = Number.POSITIVE_INFINITY, step = 1, clearable }: {
   label: string; value?: number; onChange: (value: number | undefined) => void;
   minimum?: number; maximum?: number; step?: number; clearable?: boolean;
@@ -63,7 +54,7 @@ function Stepper({ label, value, onChange, minimum = Number.NEGATIVE_INFINITY, m
       </IconCircleButton>
       <Text style={styles.stepNumber}>{value ?? '—'}</Text>
       <IconCircleButton label={`增加${label}`} onPress={() => bump(1)} disabled={value !== undefined && value >= maximum}>
-        <Plus size={17} color={colors.sapphire} />
+        <Plus size={17} color={colors.ink} />
       </IconCircleButton>
       {clearable && value !== undefined && (
         <IconCircleButton label={`清除${label}`} onPress={() => onChange(undefined)}>
@@ -273,7 +264,7 @@ function FieldRules({ field, allFields, updateMeta, updateValidation, devMode }:
         <View style={styles.row}>
           {fileGroups.map(([label, tokens]) => {
             const checked = tokens.every((token) => types.has(token));
-            return <PillButton key={label} label={label} tone={checked ? 'accent' : 'neutral'}
+            return <PillButton key={label} label={label} tone={checked ? 'selected' : 'neutral'}
               accessibilityRole="checkbox" accessibilityState={{ checked }} onPress={() => {
                 tokens.forEach((token) => { if (checked) types.delete(token); else types.add(token); });
                 void haptics.selection();
@@ -287,7 +278,7 @@ function FieldRules({ field, allFields, updateMeta, updateValidation, devMode }:
       </>}
       {field.type === 'rating' && <Stepper label="最高分" value={meta.maxRating ?? 5} minimum={2} maximum={10}
         onChange={(maxRating) => updateMeta({ maxRating })} />}
-      {field.type === 'nps' && <View style={styles.stepper}><Label>评分范围</Label><Text style={styles.preview}>0–10</Text></View>}
+      {field.type === 'nps' && <View style={styles.stepper}><Label>评分范围</Label><Text style={styles.rangeReadout}>0–10</Text></View>}
       {field.type === 'payment' && <>
         <Stepper label="价格" value={meta.price ?? 0} minimum={0} onChange={(price) => updateMeta({ price })} />
         <Choices label="货币" options={[['CNY', '人民币'], ['USD', '美元'], ['EUR', '欧元']]} value={meta.currency ?? 'CNY'}
@@ -335,14 +326,14 @@ export function InspectorSheet({ visible, field, allFields, onClose, onChange }:
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   label: { ...typography.body, fontWeight: '600' },
-  group: { gap: 7 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  input: { minHeight: 44, paddingVertical: 9, paddingHorizontal: 12, color: colors.ink, fontSize: 15, backgroundColor: colors.surface, borderRadius: 13, borderWidth: hairlineWidth, borderColor: colors.hairline },
-  option: { backgroundColor: colors.sapphireWash, padding: 7, gap: 5, borderRadius: 15 },
+  input: { minHeight: 44, paddingVertical: 9, paddingHorizontal: 12, color: colors.ink, fontSize: 15, backgroundColor: colors.surfaceSubtle, borderRadius: 12, borderCurve: 'continuous', borderWidth: 1, borderColor: colors.iceBorder, includeFontPadding: false },
+  option: { backgroundColor: '#F4F5F7', borderWidth: hairlineWidth, borderColor: 'rgba(17,19,24,0.06)', padding: 8, gap: 6, borderRadius: 15, borderCurve: 'continuous' },
   optionRow: { flexDirection: 'row', gap: 4, alignItems: 'center' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44 },
   stepLabel: { ...typography.body, flex: 1, flexShrink: 1 },
-  stepNumber: { ...typography.body, ...typography.numbers, fontWeight: '600', minWidth: 30, textAlign: 'center', flexShrink: 1 },
-  calculation: { gap: 9, padding: 10, backgroundColor: colors.sapphireWash, borderRadius: 16 },
-  preview: { fontVariant: ['tabular-nums'], color: colors.sapphire, fontSize: 19, fontWeight: '700', padding: 6, textAlign: 'center' },
+  stepNumber: { ...typography.body, ...typography.numbers, fontWeight: '600', minWidth: 30, textAlign: 'center', flexShrink: 1, includeFontPadding: false },
+  calculation: { gap: 9, padding: 12, backgroundColor: '#F4F5F7', borderWidth: hairlineWidth, borderColor: 'rgba(17,19,24,0.06)', borderRadius: 16, borderCurve: 'continuous' },
+  preview: { fontVariant: ['tabular-nums'], color: colors.sapphire, fontSize: 19, fontWeight: '700', padding: 6, textAlign: 'center', includeFontPadding: false },
+  rangeReadout: { fontVariant: ['tabular-nums'], color: colors.ink, fontSize: 16, fontWeight: '700', paddingHorizontal: 6, includeFontPadding: false },
 });

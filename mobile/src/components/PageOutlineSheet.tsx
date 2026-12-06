@@ -81,12 +81,15 @@ export function PageOutlineSheet({ visible, onClose, pages, activePageId, onChan
             {renaming === page.id ? (
               <View style={styles.top}>
                 <TextInput accessibilityLabel="页面名称" autoFocus value={title} onChangeText={setTitle} onSubmitEditing={rename} style={styles.input} />
-                <IconCircleButton label="保存名称" onPress={rename}><Check size={17} color={colors.sapphire} /></IconCircleButton>
+                <IconCircleButton label="保存名称" onPress={rename}><Check size={17} color={colors.ink} /></IconCircleButton>
               </View>
             ) : (
               <PressScale accessibilityState={{ selected: active }} onPress={() => jump(page.id)} style={styles.titleButton}>
-                <Text numberOfLines={2} style={styles.pageTitle}>{name}</Text>
-                <Text style={[typography.secondary, typography.numbers]}>{page.fields.length} 题</Text>
+                <View style={styles.titleRow}>
+                  {active && <View style={styles.activeDot} />}
+                  <Text numberOfLines={2} style={styles.pageTitle}>{name}</Text>
+                </View>
+                <Text style={[typography.secondary, typography.numbers, styles.countText]}>{page.fields.length} 题</Text>
               </PressScale>
             )}
             {deleting === page.id ? (
@@ -133,13 +136,16 @@ export function PageOutlineSheet({ visible, onClose, pages, activePageId, onChan
 }
 
 const styles = StyleSheet.create({
-  page: { gap: 6, padding: 8, borderRadius: 15, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surface },
-  active: { backgroundColor: colors.sapphireWash, borderColor: colors.iceBorder },
+  page: { gap: 6, padding: 8, borderRadius: 15, borderCurve: 'continuous', borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surface },
+  active: { backgroundColor: '#F6F7F9', borderWidth: 1.25, borderColor: colors.ink },
   top: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   titleButton: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingHorizontal: 6 },
+  titleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  activeDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.sapphire },
   pageTitle: { ...typography.body, fontWeight: '700', flex: 1 },
+  countText: { includeFontPadding: false },
   tools: { flexDirection: 'row', justifyContent: 'flex-end', gap: 4, flexWrap: 'wrap' },
-  input: { flex: 1, minHeight: 44, paddingHorizontal: 10, color: colors.ink, borderRadius: 12, borderWidth: hairlineWidth, borderColor: colors.iceBorder, backgroundColor: colors.surface },
+  input: { flex: 1, minHeight: 44, paddingHorizontal: 10, color: colors.ink, borderRadius: 12, borderCurve: 'continuous', borderWidth: 1, borderColor: '#D5D9E2', backgroundColor: colors.surfaceSubtle, includeFontPadding: false },
   confirm: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
   confirmTitle: { flexGrow: 1 },
 });

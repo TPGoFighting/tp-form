@@ -7,12 +7,12 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { ClipPath, Defs, G, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { haptics } from '../lib/haptics';
-import { motion } from '../theme/tokens';
+import { colors, motion } from '../theme/tokens';
 
 export type AiOrbState = 'idle' | 'thinking' | 'streaming';
 
 const palettes = {
-  blue: ['#0d4d9a', '#3d7dd8', '#6fb3ff', '#e0eeff', '#1466d8', '#d4ecff'],
+  blue: ['#0d4d9a', colors.sapphire, '#6fb3ff', '#e0eeff', '#1466d8', '#d4ecff'],
   orange: ['#a63e10', '#e27a2a', '#ffb46a', '#ffe8cc', '#e86400', '#ffd9b8'],
   red: ['#a60033', '#e74668', '#ff8aaa', '#ffd6e8', '#df185c', '#ffcde4'],
   green: ['#0d6632', '#2a9d5f', '#6dd187', '#d1fadd', '#0ca852', '#c5f5d8'],
@@ -98,9 +98,11 @@ export function AiOrbAvatar({
   useEffect(() => {
     glance.set(0);
     pulse.set(0);
+    if (!reduced) {
+      pulse.set(withRepeat(withTiming(1, { duration: motion.orbBreathMs, easing: Easing.inOut(Easing.sin) }), -1, true));
+    }
     if (active && !reduced) {
       glance.set(withRepeat(withTiming(1, { duration: 1400, easing: Easing.inOut(Easing.sin) }), -1, true));
-      pulse.set(withRepeat(withTiming(1, { duration: 1050, easing: Easing.inOut(Easing.sin) }), -1, true));
     }
     return () => { cancelAnimation(glance); cancelAnimation(pulse); };
   }, [active, glance, pulse, reduced]);
@@ -117,8 +119,8 @@ export function AiOrbAvatar({
       : Math.sin(glance.get() * 2 * Math.PI) * 0.8 * scale }],
   }));
   const haloMotion = useAnimatedStyle(() => ({
-    opacity: 0.84 + 0.16 * pulse.get(),
-    transform: [{ scale: 1 + 0.13 * pulse.get() }],
+    opacity: reduced ? 0.7 : 0.65 + 0.21 * pulse.get(),
+    transform: [{ scale: 1 + 0.055 * pulse.get() }],
   }));
   const tapMotion = useAnimatedStyle(() => ({ transform: [{ scaleX: squashX.get() }, { scaleY: squashY.get() }] }));
 
@@ -133,12 +135,12 @@ export function AiOrbAvatar({
 
   const orb = (
     <Animated.View pointerEvents="none" style={[styles.orb, { width: dimension, height: dimension }, tapMotion]}>
-      <Animated.View style={[styles.halo, { width: dimension * 1.92, height: dimension * 1.92 }, haloMotion]}>
+      <Animated.View style={[styles.halo, { width: dimension * 1.76, height: dimension * 1.76 }, haloMotion]}>
         <Svg width="100%" height="100%" viewBox="0 0 100 100">
           <Defs>
             <RadialGradient id={`halo${uid}`}>
-              <Stop offset="0.47" stopColor={glow} stopOpacity={0.35} />
-              <Stop offset="0.65" stopColor={glow} stopOpacity={0.18} />
+              <Stop offset="0.47" stopColor={glow} stopOpacity={0.20} />
+              <Stop offset="0.65" stopColor={glow} stopOpacity={0.09} />
               <Stop offset="1" stopColor={glow} stopOpacity={0} />
             </RadialGradient>
           </Defs>
@@ -191,12 +193,13 @@ export function AiOrbAvatar({
       hitSlop={Math.max(0, (44 - dimension) / 2)}
       onPressIn={() => {
         if (reduced) return;
-        squashX.set(withSpring(1.15, motion.orbTap));
-        squashY.set(withSpring(1.3, motion.orbTap));
+        squashX.set(withSpring(1.08, motion.orbPress));
+        squashY.set(withSpring(0.92, motion.orbPress));
       }}
       onPressOut={() => {
-        squashX.set(withSpring(1, motion.orbTap));
-        squashY.set(withSpring(1, motion.orbTap));
+        if (reduced) return;
+        squashX.set(withSpring(1, motion.orbRelease));
+        squashY.set(withSpring(1, motion.orbRelease));
       }}
       onPress={() => { void haptics.light(); onPress?.(); }}
       style={styles.press}

@@ -1,7 +1,10 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import type { ReactNode, Ref } from 'react';
+import { useState, type ReactNode, type Ref } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import Animated, {
+  Easing, useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming,
+} from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { apiAssetUrl, brandAiCopy } from '../lib/api';
 import { shareCovers } from '../lib/assets';
@@ -9,7 +12,7 @@ import { haptics } from '../lib/haptics';
 import type { FormCover } from '../shared/schema';
 import { useToastStore } from '../stores/toastStore';
 import { colors, typography } from '../theme/tokens';
-import { AppSwitch, IconCircleButton, PillButton, StageBackground } from './UiPrimitives';
+import { AppSwitch, IconCircleButton, PillButton, ScrollHairline, StageBackground } from './UiPrimitives';
 
 export const ui = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -18,9 +21,47 @@ export const ui = StyleSheet.create({
   body: { ...typography.body, ...typography.numbers },
   muted: { ...typography.secondary, ...typography.numbers },
   title: typography.title,
-  input: { minHeight: 44, borderRadius: 12, borderCurve: 'continuous', borderWidth: 1, borderColor: colors.iceBorder, backgroundColor: colors.surface, color: colors.ink, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, includeFontPadding: false },
+  input: {
+    minHeight: 44,
+    borderRadius: 12,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderColor: colors.iceBorder,
+    backgroundColor: colors.surfaceSubtle,
+    color: colors.ink,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 15,
+    includeFontPadding: false,
+  },
   dropdown: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   fill: { flex: 1 },
+});
+
+const styles = StyleSheet.create({
+  inputLabel: {
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: colors.secondary,
+    paddingLeft: 2,
+    includeFontPadding: false,
+  },
+  inputWrap: { position: 'relative' },
+  focusRing: {
+    ...StyleSheet.absoluteFillObject,
+    borderWidth: 1.5,
+    borderColor: colors.sapphire,
+    borderCurve: 'continuous',
+  },
+  header: { minHeight: 48, paddingHorizontal: 16, paddingVertical: 6, gap: 8 },
+  scrollContent: {
+    padding: 16,
+    paddingBottom: 158,
+    gap: 14,
+    width: '100%',
+    maxWidth: 760,
+    alignSelf: 'center',
+  },
 });
 
 export function report(error: unknown) {
@@ -41,11 +82,38 @@ export function coverSource(cover?: FormCover) {
   return undefined;
 }
 
-export function Input({ label, style, ...props }: TextInputProps & { label?: string }) {
+export function Input({ label, style, onFocus, onBlur, ...props }: TextInputProps & { label?: string }) {
+  const [focused, setFocused] = useState(false);
+  const reduced = useReducedMotion();
+  const focusOpacity = useSharedValue(0);
+  const flat = StyleSheet.flatten(style);
+  const hasCustomBg = Boolean(flat?.backgroundColor);
+  const radius = typeof flat?.borderRadius === 'number' ? flat.borderRadius : 12;
+
+  const ringStyle = useAnimatedStyle(() => ({ opacity: focusOpacity.get() }));
+
   return (
     <View style={{ gap: 5 }}>
-      {label && <Text style={ui.muted}>{label}</Text>}
-      <TextInput accessibilityLabel={label ?? props.accessibilityLabel} placeholderTextColor={colors.muted} style={[ui.input, style]} {...props} />
+      {label && <Text style={styles.inputLabel}>{label}</Text>}
+      <View style={styles.inputWrap}>
+        <TextInput
+          accessibilityLabel={label ?? props.accessibilityLabel}
+          placeholderTextColor={colors.muted}
+          {...props}
+          onFocus={(event) => {
+            setFocused(true);
+            focusOpacity.set(reduced ? 1 : withTiming(1, { duration: 140, easing: Easing.out(Easing.quad) }));
+            onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            focusOpacity.set(reduced ? 0 : withTiming(0, { duration: 140, easing: Easing.out(Easing.quad) }));
+            onBlur?.(event);
+          }}
+          style={[ui.input, !hasCustomBg && focused && { backgroundColor: colors.surface }, style]}
+        />
+        <Animated.View pointerEvents="none" style={[styles.focusRing, { borderRadius: radius }, ringStyle]} />
+      </View>
     </View>
   );
 }
@@ -59,6 +127,7 @@ export function Toggle({ label, value, onChange, inverse }: {
       <AppSwitch
         accessibilityLabel={label}
         hitSlop={8}
+        inverse={inverse}
         value={value}
         onValueChange={(next) => { void haptics.selection(); onChange(next); }}
       />
@@ -76,7 +145,7 @@ export function Choices<T extends string | number>({ label, options, value, onCh
           key={key}
           label={text}
           selected={value === key}
-          tone={value === key ? 'accent' : 'neutral'}
+          tone={value === key ? 'selected' : 'neutral'}
           onPress={() => { void haptics.selection(); onChange(key); }}
         />
       ))}
@@ -92,24 +161,40 @@ export function Choices<T extends string | number>({ label, options, value, onCh
 }
 
 export function StudioScreen({ title, isRoot, formId, children, action, header, scrollRef }: {
-  title: string; isRoot?: boolean; formId?: string; children?: ReactNode; action?: ReactNode; header?: ReactNode; scrollRef?: Ref<ScrollView>;
+  title: string; isRoot?: boolean; formId?: string; children?: ReactNode; action?: ReactNode; header?: ReactNode;
+  scrollRef?: Ref<ScrollView>;
 }) {
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string }>();
   const targetId = formId ?? params.id;
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      scrollY.set(event.contentOffset.y);
+    },
+  });
+
   return (
     <StageBackground style={ui.fill}>
       <SafeAreaView edges={['top', 'left', 'right']} style={ui.fill}>
-        <View style={[ui.row, { minHeight: 48, paddingHorizontal: 8 }]}>
+        <View style={[ui.row, styles.header]}>
           <IconCircleButton glass label="返回" onPress={() => router.replace(isRoot || !targetId ? '/(app)' : { pathname: '/studio/[id]', params: { id: targetId } })}>
             <ChevronLeft size={22} color={colors.ink} />
           </IconCircleButton>
           {header ?? <Text style={[ui.title, ui.fill, { minWidth: 0 }]} numberOfLines={1}>{title}</Text>}
           {action}
         </View>
-        <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 158, gap: 14, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
+        <ScrollHairline scrollY={scrollY} />
+        <Animated.ScrollView
+          ref={scrollRef as Ref<Animated.ScrollView>}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.scrollContent}
+        >
           {children}
-        </ScrollView>
+        </Animated.ScrollView>
       </SafeAreaView>
     </StageBackground>
   );

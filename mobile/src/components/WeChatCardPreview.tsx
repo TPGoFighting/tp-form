@@ -51,15 +51,15 @@ export function WeChatCardPreview({ schema, meta, origin = DEFAULT_API_URL, vari
 }
 
 const styles = StyleSheet.create({
-  frame: { ...shadows.ceramic, borderWidth: hairlineWidth, borderColor: colors.hairline, borderRadius: 14, backgroundColor: colors.surface, overflow: 'hidden', width: '100%' },
+  frame: { ...shadows.ceramic, borderWidth: hairlineWidth, borderColor: colors.hairline, borderRadius: 14, borderCurve: 'continuous', backgroundColor: colors.surface, overflow: 'hidden', width: '100%' },
   message: { padding: 11, gap: 6 },
   title: { fontSize: 16, fontWeight: '700', color: colors.ink },
   description: { fontSize: 12, color: colors.muted, lineHeight: 17 },
   summary: { flex: 1 },
   body: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  thumb: { width: 48, height: 48, borderRadius: 6, backgroundColor: colors.stage },
+  thumb: { width: 48, height: 48, borderRadius: 6, borderCurve: 'continuous', backgroundColor: colors.stage },
   footer: { borderTopWidth: hairlineWidth, borderColor: colors.hairline, flexDirection: 'row', alignItems: 'center', gap: 5, paddingTop: 6 },
-  icon: { width: 14, height: 14, borderRadius: 4 },
+  icon: { width: 14, height: 14, borderRadius: 4, borderCurve: 'continuous' },
   brand: { fontSize: 10, fontWeight: '600', color: colors.secondary, flexShrink: 1 },
   wide: { aspectRatio: 1200 / 630, justifyContent: 'flex-end' },
   overlay: { paddingHorizontal: 12, paddingTop: 20, paddingBottom: 9, gap: 2 },

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from 'lucide-react-native';
-import { FlatList, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AiAssistantSheet } from '@/components/AiAssistantSheet';
 import { WorkspaceOrbDock } from '@/components/FloatingOrbDock';
@@ -100,25 +100,25 @@ export default function Templates() {
           <View style={styles.page}>
             <View style={styles.header}>
               <IconCircleButton label="返回" onPress={() => router.canGoBack() ? router.back() : router.replace('/(app)')}>
-                <ChevronLeft size={21} color={colors.ink} />
+                <ChevronLeft size={21} color={colors.ink} strokeWidth={1.7} />
               </IconCircleButton>
               <Text accessibilityRole="header" style={[typography.title, styles.title]}>模板库</Text>
               {forms.length > 0 && (
-                <PillButton label="保存" icon={<Plus size={16} color={colors.ink} />} onPress={() => { setSourceId(null); setName(''); setSaving(true); }} />
+                <PillButton label="保存" icon={<Plus size={16} color={colors.ink} strokeWidth={1.7} />} onPress={() => { setSourceId(null); setName(''); setSaving(true); }} />
               )}
             </View>
             <FlatList data={rows} keyExtractor={(item) => item.id} numColumns={2} columnWrapperStyle={styles.columns}
               contentContainerStyle={[styles.list, { paddingBottom: Math.max(bottom, 8) + 94 }]}
-              refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void fetchForms()} tintColor={colors.sapphire} colors={[colors.sapphire]} />}
+              refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void fetchForms()} tintColor={colors.ink} colors={[colors.ink]} />}
               ListHeaderComponent={
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
                   {[null, ...categories].map((value) => (
                     <PillButton key={value ?? 'all-categories'} label={value === null ? '全部' : brandAiCopy(value)}
-                      selected={category === value} tone={category === value ? 'accent' : 'neutral'} onPress={() => setCategory(value)} />
+                      selected={category === value} tone={category === value ? 'primary' : 'neutral'} onPress={() => setCategory(value)} />
                   ))}
                 </ScrollView>
               }
-              ListEmptyComponent={<Text style={styles.empty}>暂无模板</Text>}
+              ListEmptyComponent={loading ? <ActivityIndicator color={colors.ink} style={styles.empty} /> : <Text style={styles.empty}>暂无模板</Text>}
               renderItem={({ item }) => (
                 <View style={styles.cell}>
                   <CeramicCard style={styles.card}>
@@ -184,7 +184,7 @@ export default function Templates() {
           </>
         ) : forms.map((form) => (
           <PressScale key={form.id} style={styles.source} onPress={() => { setSourceId(form.id); setName(form.title); }}>
-            <Text style={styles.sourceName} numberOfLines={2}>{brandAiCopy(form.title)}</Text><ChevronRight size={17} color={colors.muted} />
+            <Text style={styles.sourceName} numberOfLines={2}>{brandAiCopy(form.title)}</Text><ChevronRight size={17} color={colors.muted} strokeWidth={1.7} />
           </PressScale>
         ))}
       </AppModalSheet>
@@ -203,16 +203,16 @@ const styles = StyleSheet.create({
   cell: { flex: 1, minWidth: 0, maxWidth: '50%' },
   card: { padding: 0, borderRadius: 18 },
   template: { alignItems: 'stretch', borderRadius: 18 },
-  cover: { aspectRatio: 1.6, margin: 3, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.sapphireWash },
-  categoryBadge: { position: 'absolute', maxWidth: '92%', left: 6, top: 6, backgroundColor: colors.glass, borderRadius: 99, borderCurve: 'continuous', paddingHorizontal: 8, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
-  category: { ...typography.secondary, color: colors.sapphire, fontWeight: '700', includeFontPadding: false },
+  cover: { aspectRatio: 1.6, margin: 3, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.chipWash },
+  categoryBadge: { position: 'absolute', maxWidth: '92%', left: 6, top: 6, backgroundColor: 'rgba(255,255,255,0.90)', borderRadius: 99, borderCurve: 'continuous', paddingHorizontal: 8, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
+  category: { ...typography.secondary, color: colors.ink, fontWeight: '700', includeFontPadding: false },
   detail: { paddingHorizontal: 10, paddingTop: 5, paddingBottom: 10, minHeight: 67, gap: 5 },
   name: { ...typography.body, fontWeight: '700' },
   count: { ...typography.secondary, ...typography.numbers },
   empty: { ...typography.secondary, textAlign: 'center', marginTop: 25 },
   outline: { gap: 6, paddingBottom: 5 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  fieldBadge: { backgroundColor: colors.sapphireWash, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 99, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
+  fieldBadge: { backgroundColor: colors.chipWash, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 99, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   field: { ...typography.secondary, includeFontPadding: false },
   input: { minHeight: 48, paddingHorizontal: 12, borderWidth: hairlineWidth, borderColor: colors.hairline, borderRadius: 14, backgroundColor: colors.surface, ...typography.body },
   source: { flexDirection: 'row', justifyContent: 'space-between', gap: 7, borderRadius: 14, padding: 10, backgroundColor: colors.surface },

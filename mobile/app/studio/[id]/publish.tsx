@@ -4,12 +4,13 @@ import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, ScrollView, Share, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { AppModalSheet, CeramicCard, PillButton, PressScale, SectionHeader, SegmentedControl, StatusBadge } from '@/components/UiPrimitives';
 import { PosterPreview, type PosterPreviewHandle } from '@/components/PosterPreview';
 import { WeChatCardPreview } from '@/components/WeChatCardPreview';
 import { api, apiAssetUrl } from '@/lib/api';
 import { shareCovers } from '@/lib/assets';
+import { haptics } from '@/lib/haptics';
 import { resolveShareCoverKey, SHARE_BADGE_PRESETS, SHARE_COVER_OPTIONS } from '@/shared/shareMeta';
 import type { FormShareConfig, FormVersionSnapshot } from '@/shared/schema';
 import { resolveApiBase, useDevModeStore } from '@/stores/devModeStore';
@@ -102,35 +103,42 @@ export default function PublishScreen() {
     <SegmentedControl value={tab} onChange={setTab} options={[[ 'card', '卡片'], ['poster', '海报'], ['links', '链接'], ['versions', '版本']]} />
     {tab === 'card' && (
       <CeramicCard style={ui.card}>
-        <SegmentedControl value={variant} onChange={setVariant} options={[[ 'square', '微信方图'], ['wide', '宽图']]} />
+        <SegmentedControl size="compact" value={variant} onChange={setVariant} options={[[ 'square', '微信方图'], ['wide', '宽图']]} />
         <WeChatCardPreview schema={schema} variant={variant} origin={origin} />
         <Input label="卡片标题" value={share.title ?? ''} placeholder={schema.title} maxLength={80} onChangeText={(title) => update({ title })} />
         <Input label="角标" maxLength={12} value={share.badge ?? ''} onChangeText={(badge) => update({ badge })} />
         <Choices value={share.badge} options={SHARE_BADGE_PRESETS.map((badge) => [badge, badge])} onChange={(badge) => update({ badge })} />
         <Input label="卡片摘要" multiline maxLength={140} value={share.description ?? ''} placeholder={schema.description || '卡片摘要'} onChangeText={(description) => update({ description })} />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -14 }}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.coverStrip}
           contentContainerStyle={[ui.row, { paddingHorizontal: 14 }]}>
           {SHARE_COVER_OPTIONS.map(({ key, label }) => <PressScale key={key} accessibilityLabel={label}
-            accessibilityState={{ selected: activeCover === key }} onPress={() => update({ coverPreset: key })}
+            accessibilityState={{ selected: activeCover === key }} onPress={() => { void haptics.selection(); update({ coverPreset: key }); }}
             style={{ borderWidth: activeCover === key ? 2 : hairlineWidth, padding: activeCover === key ? 2 : 4 - hairlineWidth,
               borderRadius: 12, borderCurve: 'continuous', borderColor: activeCover === key ? colors.sapphire : colors.iceBorder }}>
-            <Image source={shareCovers[key].square} style={{ width: 62, height: 62, borderRadius: 8 }} contentFit="cover" />
+            <Image source={shareCovers[key].square} style={styles.coverThumb} contentFit="cover" />
           </PressScale>)}
         </ScrollView>
       </CeramicCard>
     )}
     {tab === 'poster' && (
       <CeramicCard style={[ui.card, { alignItems: 'center' }]}>
-        <Text style={[ui.title, { alignSelf: 'stretch', fontVariant: ['tabular-nums'] }]}>750×1200 海报</Text>
+        <View style={styles.posterHeading}>
+          <Text style={ui.title}>海报</Text>
+          <View style={styles.sizeChip}>
+            <Text style={styles.sizeChipText}>750×1200</Text>
+          </View>
+        </View>
         <PosterPreview ref={poster} schema={schema} origin={origin} shareUrl={posterUrl} width={Math.min(300, width - 66)} encrypted={devMode && schema.security.e2eeEnabled} />
-        <View style={ui.wrap}><PillButton label="保存海报" disabled={busy} onPress={() => void run(() => capture(false))} />
-          <PillButton label="原生分享" disabled={busy} tone="primary" onPress={() => void run(async () => {
+        <View style={styles.posterActions}>
+          <PillButton style={ui.fill} label="保存海报" disabled={busy} onPress={() => void run(() => capture(false))} />
+          <PillButton style={ui.fill} label="原生分享" disabled={busy} tone="primary" onPress={() => void run(async () => {
             if (Platform.OS !== 'web' && await Sharing.isAvailableAsync()) await capture(true);
             else if (Platform.OS === 'web') {
               if (navigator.share) await navigator.share({ title: schema.title, url: publicUrl });
               else await copy(publicUrl);
             } else await Share.share({ message: publicUrl });
-          })} /></View>
+          })} />
+        </View>
       </CeramicCard>
     )}
     {tab === 'links' && <>
@@ -171,3 +179,26 @@ export default function PublishScreen() {
     </AppModalSheet>
   </StudioScreen>;
 }
+
+const styles = StyleSheet.create({
+  coverStrip: { marginHorizontal: -14, flexGrow: 0, flexShrink: 0 },
+  coverThumb: { width: 62, height: 62, borderRadius: 8, borderCurve: 'continuous' },
+  posterHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', alignSelf: 'stretch', gap: 8 },
+  sizeChip: {
+    backgroundColor: colors.chipWash,
+    borderRadius: 999,
+    borderCurve: 'continuous',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sizeChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.secondary,
+    fontVariant: ['tabular-nums'],
+    includeFontPadding: false,
+  },
+  posterActions: { flexDirection: 'row', alignItems: 'center', gap: 10, width: '100%' },
+});

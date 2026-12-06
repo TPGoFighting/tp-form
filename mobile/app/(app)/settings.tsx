@@ -3,11 +3,11 @@ import * as Linking from 'expo-linking';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, ChevronRight, Database, Fingerprint, LogOut, MessageSquare, RefreshCw, ScanFace, Star, Trash2 } from 'lucide-react-native';
-import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import Animated, { FadeInDown, FadeOut, useReducedMotion } from 'react-native-reanimated';
+import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import Animated, { FadeInDown, FadeOut, useAnimatedScrollHandler, useReducedMotion, useSharedValue } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AiOrbAvatar } from '@/components/AiOrbAvatar';
-import { AppModalSheet, AppSwitch, CeramicCard, IconCircleButton, PillButton, PressScale, StageBackground, StatusBadge } from '@/components/UiPrimitives';
+import { AppModalSheet, AppSwitch, CeramicCard, IconCircleButton, PillButton, PressScale, ScrollHairline, StageBackground, StatusBadge } from '@/components/UiPrimitives';
 import { api, brandAiCopy } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { getOtaInfo } from '@/lib/ota';
@@ -31,6 +31,8 @@ export default function Settings() {
   const otaInfo = getOtaInfo();
   const showToast = useToastStore((state) => state.show);
   const reducedMotion = useReducedMotion();
+  const scrollY = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((event) => scrollY.set(event.contentOffset.y));
   const [deviceBiometric, setDeviceBiometric] = useState<'Face ID' | 'Touch ID' | '生物识别' | null>(null);
   const [checkingBiometric, setCheckingBiometric] = useState(false);
   const [endpointDraft, setEndpointDraft] = useState(customApiUrl);
@@ -174,11 +176,12 @@ export default function Settings() {
         <View style={styles.page}>
           <View style={styles.header}>
             <IconCircleButton label="返回" onPress={() => router.canGoBack() ? router.back() : router.replace('/(app)')}>
-              <ChevronLeft size={21} color={colors.ink} />
+              <ChevronLeft size={21} color={colors.ink} strokeWidth={1.7} />
             </IconCircleButton>
             <Text accessibilityRole="header" style={typography.title}>设置</Text>
           </View>
-          <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+          <ScrollHairline scrollY={scrollY} />
+          <Animated.ScrollView onScroll={onScroll} scrollEventThrottle={16} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <CeramicCard style={styles.profile}>
               <View style={styles.avatar}><Text style={styles.initials}>{initials}</Text></View>
               <View style={styles.identity}>
@@ -204,17 +207,17 @@ export default function Settings() {
               </CeramicCard>
               <CeramicCard style={styles.tile}>
                 <View style={styles.tileTop}>
-                  <Database size={19} color={colors.sapphire} />
+                  <Database size={19} color={colors.ink} strokeWidth={1.7} />
                   <Text style={styles.tileTitle}>离线缓存</Text>
                 </View>
                 <View style={styles.tileBottom}>
                   <Text style={styles.numeric}>{cacheSize}</Text>
-                  <PillButton label="清理" disabled={!offlineCache || clearing} onPress={() => void clearCache()} style={styles.clear} />
+                  <PillButton label="清理" disabled={!offlineCache || clearing} onPress={() => void clearCache()} style={styles.clear} hitSlop={6} dimWhenDisabled={false} />
                 </View>
               </CeramicCard>
               <CeramicCard style={styles.tile}>
                 <View style={styles.tileTop}>
-                  <BiometricIcon size={20} color={colors.sapphire} />
+                  <BiometricIcon size={20} color={colors.ink} strokeWidth={1.7} />
                   <Text style={styles.tileTitle}>生物识别</Text>
                 </View>
                 <View style={styles.tileBottom}>
@@ -229,30 +232,31 @@ export default function Settings() {
               <CeramicCard style={[styles.tile, styles.pressTile]}>
                 <PressScale style={styles.trash} onPress={() => router.push('/(app)/trash')}>
                   <View style={styles.tileTop}>
-                    <Trash2 size={20} color={colors.sapphire} />
+                    <Trash2 size={20} color={colors.ink} strokeWidth={1.7} />
                     <Text style={styles.tileTitle}>回收站</Text>
                   </View>
                   <View style={styles.tileBottom}>
                     <View style={styles.chip}><Text style={styles.count}>{trashForms.length}</Text></View>
-                    <ChevronRight size={18} color={colors.muted} />
+                    <ChevronRight size={18} color={colors.muted} strokeWidth={1.7} />
                   </View>
                 </PressScale>
               </CeramicCard>
             </View>
             <CeramicCard style={styles.rowCard}>
               <PressScale style={styles.feedback} disabled={working} onPress={() => { setRating(0); setComment(''); setSheet('feedback'); }}>
-                <MessageSquare size={19} color={colors.sapphire} />
+                <View style={styles.rowIcon}><MessageSquare size={19} color={colors.ink} strokeWidth={1.7} /></View>
                 <Text style={styles.rowTitle}>意见反馈</Text>
-                <ChevronRight size={18} color={colors.muted} />
+                <ChevronRight size={18} color={colors.muted} strokeWidth={1.7} />
               </PressScale>
               <View style={styles.rowDivider} />
               <PressScale style={styles.feedback} disabled={working || otaBusy} onPress={() => void handleUpdatePress()}>
-                <RefreshCw size={18} color={colors.sapphire} />
+                <View style={styles.rowIcon}><RefreshCw size={18} color={colors.ink} strokeWidth={1.7} /></View>
                 <Text style={styles.rowTitle}>{otaStatus === 'ready' ? '应用更新' : '检查更新'}</Text>
                 <View style={[styles.chip, styles.versionChip, otaStatus === 'ready' && styles.readyChip]}>
+                  {otaStatus === 'native' && <View style={styles.nativeDot} />}
                   <Text style={[styles.versionText, otaStatus === 'ready' && styles.readyText]}>{otaBadgeLabel}</Text>
                 </View>
-                <ChevronRight size={18} color={colors.muted} />
+                <ChevronRight size={18} color={colors.muted} strokeWidth={1.7} />
               </PressScale>
             </CeramicCard>
             <View style={styles.devRow}>
@@ -286,8 +290,8 @@ export default function Settings() {
                 </View>
               </Animated.View>
             )}
-            <PillButton label="退出登录" tone="danger" disabled={working} icon={<LogOut size={17} color={colors.danger} />} onPress={() => setSheet('logout')} />
-          </ScrollView>
+            <PillButton label="退出登录" tone="danger" style={styles.logout} disabled={working} icon={<LogOut size={17} color={colors.danger} strokeWidth={1.7} />} onPress={() => setSheet('logout')} />
+          </Animated.ScrollView>
         </View>
       </SafeAreaView>
       <AppModalSheet visible={sheet !== null} title={sheet === 'logout' ? '退出登录？' : '意见反馈'}
@@ -298,7 +302,7 @@ export default function Settings() {
               {[1, 2, 3, 4, 5].map((value) => (
                 <IconCircleButton label={`${value} 星`} key={value} accessibilityState={{ selected: value === rating }}
                   disabled={working} onPress={() => { setRating(value); void haptics.selection(); }}>
-                  <Star size={21} color={value <= rating ? colors.sapphire : colors.muted} fill={value <= rating ? colors.sapphire : 'none'} />
+                  <Star size={21} color={value <= rating ? '#D97706' : colors.muted} fill={value <= rating ? '#D97706' : 'none'} />
                 </IconCircleButton>
               ))}
             </View>
@@ -324,40 +328,43 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, gap: 10 },
   content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 20, gap: 10 },
   profile: { flexDirection: 'row', alignItems: 'center', padding: 13, gap: 10 },
-  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.sapphireWash, alignItems: 'center', justifyContent: 'center' },
-  initials: { color: colors.sapphire, fontSize: 17, fontWeight: '800' },
+  avatar: { width: 48, height: 48, borderRadius: 24, borderCurve: 'continuous', backgroundColor: colors.obsidian, alignItems: 'center', justifyContent: 'center' },
+  initials: { color: colors.surface, fontSize: 17, fontWeight: '800', includeFontPadding: false },
   identity: { flex: 1, minWidth: 0, gap: 3 },
-  chip: { backgroundColor: colors.sapphireWash, borderRadius: 999, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 5,
+  chip: { backgroundColor: colors.chipWash, borderRadius: 999, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 5,
     alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center' },
-  role: { color: colors.sapphire, fontSize: 11, fontWeight: '800', includeFontPadding: false },
+  role: { color: colors.secondary, fontSize: 10.5, letterSpacing: 0.6, fontWeight: '800', includeFontPadding: false },
   workspace: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: 13 },
   workspaceName: { ...typography.body, flex: 1, fontWeight: '700' },
-  count: { ...typography.numbers, color: colors.sapphire, fontSize: 13, fontWeight: '700', includeFontPadding: false },
+  count: { ...typography.numbers, color: colors.secondary, fontSize: 13, fontWeight: '700', includeFontPadding: false },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   tile: { flexBasis: '47%', flexGrow: 1, padding: 11, minHeight: 106, justifyContent: 'space-between', gap: 3, borderRadius: 18 },
   tileTop: { flexDirection: 'row', alignItems: 'center', minHeight: 32, gap: 6 },
   tileTitle: { ...typography.body, flexShrink: 1, fontWeight: '700' },
   tileBottom: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', minHeight: 44, gap: 4 },
   numeric: { ...typography.secondary, ...typography.numbers },
-  clear: { paddingHorizontal: 8 },
+  clear: { minHeight: 32, paddingHorizontal: 9, borderWidth: 0, backgroundColor: colors.chipWash },
+  logout: { minHeight: 50, borderColor: 'rgba(220,38,38,0.16)' },
   switchTarget: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
   pressTile: { padding: 0 },
   trash: { flex: 1, alignItems: 'stretch', justifyContent: 'space-between', gap: 3, padding: 11, borderRadius: 18 },
   rowCard: { padding: 0, overflow: 'hidden' },
-  rowDivider: { height: hairlineWidth, backgroundColor: colors.hairline, marginLeft: 40 },
+  rowDivider: { height: hairlineWidth, backgroundColor: colors.hairline, marginLeft: 47 },
   feedback: { flexDirection: 'row', minHeight: 53, alignItems: 'center', paddingHorizontal: 13, gap: 8 },
+  rowIcon: { width: 26, alignItems: 'center' },
   rowTitle: { ...typography.body, flex: 1, fontWeight: '700' },
-  versionChip: { alignSelf: 'center', paddingHorizontal: 9, paddingVertical: 4 },
+  versionChip: { alignSelf: 'center', paddingHorizontal: 9, paddingVertical: 4, flexDirection: 'row', gap: 5 },
+  nativeDot: { width: 5, height: 5, borderRadius: 2.5, backgroundColor: colors.sapphire },
   readyChip: { backgroundColor: '#ECFDF5' },
-  versionText: { ...typography.numbers, color: colors.sapphire, fontSize: 12, fontWeight: '600', includeFontPadding: false },
+  versionText: { ...typography.numbers, color: colors.secondary, fontSize: 12, fontWeight: '600', includeFontPadding: false },
   readyText: { color: '#059669' },
   devRow: { minHeight: 55, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12,
-    borderWidth: hairlineWidth, borderColor: colors.iceBorder, borderStyle: 'dashed', borderRadius: 17 },
+    borderWidth: hairlineWidth, borderColor: 'rgba(17,19,24,0.09)', backgroundColor: 'rgba(255,255,255,0.68)', borderCurve: 'continuous', borderRadius: 17 },
   devTitle: { ...typography.secondary, fontWeight: '600' },
-  devCard: { padding: 11, gap: 9, borderRadius: 17, borderColor: colors.iceBorder, borderWidth: hairlineWidth, borderStyle: 'dashed' },
+  devCard: { padding: 11, gap: 9, borderRadius: 17, borderColor: 'rgba(17,19,24,0.09)', backgroundColor: 'rgba(255,255,255,0.68)', borderWidth: hairlineWidth, borderCurve: 'continuous' },
   input: { minHeight: 48, paddingHorizontal: 10, borderRadius: 13, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surface, ...typography.body },
   comment: { minHeight: 96, textAlignVertical: 'top', paddingVertical: 10 },
-  capability: { ...typography.secondary, color: colors.sapphire, includeFontPadding: false },
+  capability: { ...typography.secondary, color: colors.secondary, includeFontPadding: false },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   stars: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   error: { ...typography.secondary, color: colors.danger },

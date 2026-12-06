@@ -80,7 +80,7 @@ export function FieldPickerSheet({ visible, onClose, onSelect }: {
               return (
                 <View key={type} style={{ width: columns === 3 ? '33.33%' : '50%', padding: 4 }}>
                   <PressScale style={styles.cell} onPress={() => { void haptics.selection(); onSelect(type); onClose(); }}>
-                    <View style={styles.symbol}><Icon size={19} color={colors.sapphire} /></View>
+                    <View style={styles.symbol}><Icon size={18} color={colors.ink} strokeWidth={1.7} /></View>
                     <Text style={styles.label}>{name}</Text>
                   </PressScale>
                 </View>
@@ -98,9 +98,9 @@ const styles = StyleSheet.create({
   groupTitle: { ...typography.secondary, fontWeight: '700', paddingLeft: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4 },
   cell: {
-    flexDirection: 'row', justifyContent: 'flex-start', gap: 8, minHeight: 52, paddingHorizontal: 8,
-    backgroundColor: colors.surface, borderWidth: hairlineWidth, borderColor: colors.hairline, borderRadius: 13,
+    flexDirection: 'row', justifyContent: 'flex-start', gap: 9, minHeight: 52, paddingHorizontal: 9,
+    backgroundColor: colors.surface, borderWidth: hairlineWidth, borderColor: colors.hairline, borderRadius: 13, borderCurve: 'continuous',
   },
-  symbol: { width: 28, height: 28, borderRadius: 9, backgroundColor: colors.sapphireWash, alignItems: 'center', justifyContent: 'center' },
-  label: { ...typography.body, fontWeight: '600', flexShrink: 1 },
+  symbol: { width: 30, height: 30, borderRadius: 9, borderCurve: 'continuous', backgroundColor: '#F2F3F6', alignItems: 'center', justifyContent: 'center' },
+  label: { ...typography.body, fontWeight: '600', flexShrink: 1, includeFontPadding: false },
 });

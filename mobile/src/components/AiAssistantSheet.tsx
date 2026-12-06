@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ArrowLeft, ArrowUp, Check, ChevronDown, CircleDot, Square } from 'lucide-react-native';
+import Animated, { FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { haptics } from '../lib/haptics';
 import type { FormSchema } from '../shared/schema';
 import { emptyAiThread, hasArtifactConflict, useAiStore, WORKSPACE_AI_THREAD, type AiArtifact } from '../stores/aiStore';
@@ -8,7 +9,7 @@ import { useDevModeStore } from '../stores/devModeStore';
 import { useEditorStore } from '../stores/editorStore';
 import { colors, hairlineWidth, typography } from '../theme/tokens';
 import { AiOrbAvatar } from './AiOrbAvatar';
-import { AppModalSheet, AppSwitch, CeramicCard, IconCircleButton, PillButton, SegmentedControl } from './UiPrimitives';
+import { AppModalSheet, AppSwitch, CeramicCard, IconCircleButton, PillButton, SegmentedControl, useInputFocus } from './UiPrimitives';
 import { fieldTypeLabel } from './FieldPickerSheet';
 
 const starters = {
@@ -25,11 +26,11 @@ function ModelOptions() {
   return (
     <>
       <View style={styles.pills}>
-        <PillButton label="智能自动" selected={!ai.selectedModel} tone={!ai.selectedModel ? 'accent' : 'neutral'}
+        <PillButton label="智能自动" selected={!ai.selectedModel} tone={!ai.selectedModel ? 'selected' : 'neutral'}
           onPress={() => { ai.setSelectedModel(''); void haptics.selection(); }} />
         {ai.models.map((model) => (
           <PillButton key={model.id} label={model.label.replace(/\s+/g, ' ').trim().slice(0, 26) || '自选模型'}
-            selected={ai.selectedModel === model.id} tone={ai.selectedModel === model.id ? 'accent' : 'neutral'}
+            selected={ai.selectedModel === model.id} tone={ai.selectedModel === model.id ? 'selected' : 'neutral'}
             onPress={() => { ai.setSelectedModel(model.id); void haptics.selection(); }} />
         ))}
       </View>
@@ -43,7 +44,7 @@ function ModelOptions() {
       {devMode && (
         <>
           <PillButton label="自定义 OpenAI 端点" accessibilityState={{ expanded: customOpen }} onPress={() => setCustomOpen(!customOpen)}
-            trailingIcon={<ChevronDown size={16} color={colors.secondary} />} />
+            tone="selected" trailingIcon={<ChevronDown size={16} color={colors.secondary} />} />
           {customOpen && (
             <>
               <TextInput accessibilityLabel="OpenAI 接口地址" placeholder="接口地址" placeholderTextColor={colors.muted} keyboardType="url" autoCapitalize="none"
@@ -111,11 +112,20 @@ export function AiAssistantSheet({ visible, onClose, formId, currentSchema, init
   const busy = ai.streamingState !== 'idle';
   const [mode, setMode] = useState<'new' | 'refine'>(formId ? 'refine' : 'new');
   const [prompt, setPrompt] = useState(initialPrompt ?? '');
+  const [promptHeight, setPromptHeight] = useState(44);
   const [panel, setPanel] = useState<'chat' | 'models' | 'preview' | 'logic'>('chat');
   const [localConflict, setConflict] = useState(false);
   const editorSchema = useEditorStore((state) => state.schema);
   const conflict = localConflict || Boolean(artifact && editorSchema && editorSchema.id === formId && hasArtifactConflict(editorSchema, artifact));
   const messages = useRef<ScrollView>(null);
+  const focus = useInputFocus(24);
+  const reduced = useReducedMotion();
+  const canSend = Boolean(prompt.trim()) && !busy && !ai.applying && artifact?.status !== 'ready';
+  const sendProgress = useSharedValue(Number(canSend));
+  useEffect(() => {
+    sendProgress.set(reduced ? Number(canSend) : withTiming(Number(canSend), { duration: 140 }));
+  }, [canSend, reduced, sendProgress]);
+  const sendReady = useAnimatedStyle(() => ({ opacity: sendProgress.get() }));
 
   useEffect(() => {
     if (!visible) return;
@@ -167,19 +177,26 @@ export function AiAssistantSheet({ visible, onClose, formId, currentSchema, init
     <AppModalSheet visible={visible} onClose={onClose} scroll={panel !== 'chat'}
       title={panel === 'chat' ? 'AI 助手' : panel === 'models' ? '选择模型' : panel === 'preview' ? '预览' : '条件逻辑'}
       headerAction={panel === 'chat'
-        ? <PillButton label={selectedLabel} onPress={() => setPanel('models')} trailingIcon={<ChevronDown size={14} color={colors.secondary} />} />
+        ? <PillButton label={selectedLabel} onPress={() => setPanel('models')} tone="selected" trailingIcon={<ChevronDown size={14} color={colors.secondary} />} />
         : headerBack}
       footer={panel === 'chat' && (
         <View style={styles.compose}>
           <TextInput
-            value={prompt} onChangeText={setPrompt} maxLength={4000} multiline placeholder="你想做什么？"
-            placeholderTextColor={colors.muted} accessibilityLabel="给 AI 助手的指令" style={[styles.input, styles.prompt]}
+            value={prompt} onChangeText={(next) => { setPrompt(next); if (Platform.OS === 'web' && !next) setPromptHeight(44); }} maxLength={4000} multiline numberOfLines={Platform.OS === 'web' ? 1 : undefined} placeholder="你想做什么？"
+            onContentSizeChange={Platform.OS === 'web' ? (e) => { setPromptHeight(Math.min(116, Math.max(44, Math.ceil(e.nativeEvent.contentSize.height)))); } : undefined}
+            onFocus={focus.onFocus} onBlur={focus.onBlur}
+            placeholderTextColor={colors.muted} accessibilityLabel="给 AI 助手的指令"
+            style={[styles.prompt, Platform.OS === 'web' ? { height: promptHeight } : undefined]}
           />
           {busy && matching
             ? <IconCircleButton filled label="停止生成" onPress={ai.abort}><Square size={15} fill={colors.surface} color={colors.surface} /></IconCircleButton>
-            : <IconCircleButton filled label="发送" disabled={!prompt.trim() || busy || ai.applying || artifact?.status === 'ready'} onPress={() => { void send(); }}>
-              <ArrowUp size={20} color={colors.surface} />
+            : <IconCircleButton label="发送" style={styles.send} dimWhenDisabled={false} disabled={!canSend} onPress={() => { void send(); }}>
+              <ArrowUp size={20} color="#8E95A3" />
+              <Animated.View pointerEvents="none" style={[styles.sendReady, sendReady]}>
+                <ArrowUp size={20} color={colors.surface} />
+              </Animated.View>
             </IconCircleButton>}
+          {focus.ring}
         </View>
       )}
     >
@@ -192,19 +209,23 @@ export function AiAssistantSheet({ visible, onClose, formId, currentSchema, init
             <View style={[styles.statusDot, { backgroundColor: ai.online ? colors.published : colors.muted }]} />
             <Text style={styles.small}>{ai.online ? '在线' : '离线'}</Text>
           </View>
-          <SegmentedControl style={styles.modeControl} value={mode} options={[[ 'new', '新建'], ['refine', '微调']]}
+          <SegmentedControl style={styles.modeControl} size="compact" value={mode} options={[[ 'new', '新建'], ['refine', '微调']]}
             disabledValue={formId ? undefined : 'refine'} onChange={setMode} />
         </View>
         <ScrollView ref={messages} style={styles.messages} contentContainerStyle={styles.messageStack} keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => messages.current?.scrollToEnd({ animated: false })}>
           {!thread.messages.length && (
-            <View style={styles.pills}>
-              {starters[mode].map((text) => <PillButton key={text} label={text} onPress={() => setPrompt(text)} />)}
+            <View key={mode} style={styles.pills}>
+              {starters[mode].map((text, index) => (
+                <Animated.View key={text} entering={reduced ? undefined : FadeInDown.duration(180).delay(index * 28)}>
+                  <PillButton label={text} style={styles.starter} onPress={() => { setPrompt(text); void haptics.selection(); }} />
+                </Animated.View>
+              ))}
             </View>
           )}
           {thread.messages.map((message, index) => (
             <View key={index} style={[styles.bubble, message.role === 'user' ? styles.userBubble : styles.assistantBubble]}>
-              <Text selectable style={typography.body}>{message.content}</Text>
+              <Text selectable style={[typography.body, message.role === 'user' && styles.userText]}>{message.content}</Text>
             </View>
           ))}
           {matching && ai.steps.length > 0 && (
@@ -228,9 +249,9 @@ export function AiAssistantSheet({ visible, onClose, formId, currentSchema, init
             <CeramicCard style={styles.artifact}>
               <Text style={styles.strong}>{artifact.result.schema.title}</Text>
               <View style={styles.pills}>
-                <Text style={styles.diff}>+{artifact.diff.addedFields} 字段</Text>
-                <Text style={styles.diff}>~{artifact.diff.changedPages} 页</Text>
-                <Text style={styles.diff}>+{artifact.diff.addedRules} 规则</Text>
+                <View style={styles.diffChip}><Text style={styles.diff}>+{artifact.diff.addedFields} 字段</Text></View>
+                <View style={styles.diffChip}><Text style={styles.diff}>~{artifact.diff.changedPages} 页</Text></View>
+                <View style={styles.diffChip}><Text style={styles.diff}>+{artifact.diff.addedRules} 规则</Text></View>
               </View>
               {conflict && <Text accessibilityRole="alert" style={styles.error}>有手动改动</Text>}
               <View style={styles.pills}>
@@ -255,23 +276,30 @@ const styles = StyleSheet.create({
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
   modeControl: { width: 152 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  identity: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 4 },
+  identity: { paddingLeft: 5, flexDirection: 'row', alignItems: 'center', gap: 6 },
   statusDot: { height: 6, width: 6, borderRadius: 3, marginLeft: 4 },
   strong: { ...typography.body, fontWeight: '700' },
   small: { ...typography.secondary, ...typography.numbers },
-  compose: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  compose: { flexDirection: 'row', alignItems: 'flex-end', gap: 5, borderRadius: 24,
+    borderCurve: 'continuous', backgroundColor: '#F3F4F6', padding: 3 },
+  send: { borderWidth: 0, backgroundColor: '#E2E5EB' },
+  sendReady: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.obsidian, borderRadius: 22,
+    borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
+  starter: { backgroundColor: '#F6F7F9' },
   input: { minHeight: 44, paddingVertical: 10, paddingHorizontal: 12, color: colors.ink, fontSize: 15, backgroundColor: colors.surface, borderRadius: 15, borderWidth: hairlineWidth, borderColor: colors.hairline },
-  prompt: { flex: 1, maxHeight: 116, textAlignVertical: 'center' },
+  prompt: { ...typography.body, flex: 1, minHeight: 44, maxHeight: 116, lineHeight: 20, paddingHorizontal: 14, paddingVertical: 12, textAlignVertical: 'center', includeFontPadding: false },
   messages: { maxHeight: 390, flexShrink: 1 },
   messageStack: { gap: 10, paddingBottom: 4 },
   message: { gap: 7 },
   bubble: { maxWidth: '92%', padding: 11, borderRadius: 15 },
-  userBubble: { alignSelf: 'flex-end', backgroundColor: colors.sapphireWash },
+  userBubble: { alignSelf: 'flex-end', backgroundColor: colors.obsidian },
+  userText: { color: colors.surface },
   assistantBubble: { alignSelf: 'flex-start', backgroundColor: colors.surface },
   timeline: { gap: 6, paddingHorizontal: 6 },
   timelineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 2 },
   artifact: { gap: 9, margin: 2, padding: 11 },
-  diff: { ...typography.secondary, ...typography.numbers, color: colors.sapphire, fontWeight: '700', padding: 5 },
+  diffChip: { backgroundColor: colors.chipWash, borderRadius: 999, borderCurve: 'continuous', paddingHorizontal: 9, paddingVertical: 5 },
+  diff: { ...typography.secondary, ...typography.numbers, color: colors.ink, fontWeight: '600', includeFontPadding: false },
   error: { ...typography.secondary, color: colors.danger },
   previewField: { flexDirection: 'row', justifyContent: 'space-between', gap: 8 },
   toggle: { minHeight: 48, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
