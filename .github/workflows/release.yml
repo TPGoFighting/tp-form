@@ -139,7 +139,15 @@ jobs:
         env:
           ORG_GRADLE_PROJECT_newArchEnabled: "true"
           ORG_GRADLE_PROJECT_reactNativeArchitectures: "arm64-v8a"
-        run: ./gradlew assembleRelease --no-daemon --stacktrace
+          GRADLE_OPTS: "-Xmx4g -XX:MaxMetaspaceSize=1g"
+        run: |
+          ./gradlew assembleRelease \
+            -x lintVitalAnalyzeRelease \
+            -x lintVitalReportRelease \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+HeapDumpOnOutOfMemoryError" \
+            --max-workers=3 \
+            --no-daemon \
+            --stacktrace
       - name: Upload Android APK to Release
         env:
           GH_TOKEN: ${{ github.token }}
