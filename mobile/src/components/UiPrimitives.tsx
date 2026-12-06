@@ -124,7 +124,9 @@ export function PillButton({ label, icon, trailingIcon, tone = 'neutral', select
 }
 
 export function AppSwitch({ disabled, ...props }: Omit<SwitchProps, 'thumbColor' | 'trackColor' | 'ios_backgroundColor'>) {
-  return <Switch {...props} disabled={disabled} thumbColor={disabled ? '#F1F5F9' : '#FFFFFF'}
+  const thumb = disabled ? '#F1F5F9' : '#FFFFFF';
+  const webProps = Platform.OS === 'web' ? ({ activeThumbColor: thumb } as Record<string, unknown>) : undefined;
+  return <Switch {...props} {...webProps} disabled={disabled} thumbColor={thumb}
     ios_backgroundColor="#CBD5E1" trackColor={{ false: '#CBD5E1', true: '#2563EB' }} />;
 }
 

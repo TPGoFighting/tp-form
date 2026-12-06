@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import * as Linking from 'expo-linking';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, ChevronRight, Database, Fingerprint, LogOut, MessageSquare, ScanFace, Star, Trash2 } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, Database, Fingerprint, LogOut, MessageSquare, RefreshCw, ScanFace, Star, Trash2 } from 'lucide-react-native';
 import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, FadeOut, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,9 +10,11 @@ import { AiOrbAvatar } from '@/components/AiOrbAvatar';
 import { AppModalSheet, AppSwitch, CeramicCard, IconCircleButton, PillButton, PressScale, StageBackground, StatusBadge } from '@/components/UiPrimitives';
 import { api, brandAiCopy } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
+import { getOtaInfo } from '@/lib/ota';
 import { useAiStore } from '@/stores/aiStore';
 import { useAuthStore } from '@/stores/authStore';
 import { DEFAULT_API_URL, useDevModeStore } from '@/stores/devModeStore';
+import { useOtaStore } from '@/stores/otaStore';
 import { useToastStore } from '@/stores/toastStore';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 import { colors, hairlineWidth, typography } from '@/theme/tokens';
@@ -24,6 +27,8 @@ export default function Settings() {
   const { devMode, customApiUrl, setDevMode, setCustomApiUrl } = useDevModeStore();
   const { online, models, fetchModels } = useAiStore();
   const { forms, trashForms, offlineCache, clearOfflineCache } = useWorkspaceStore();
+  const { status: otaStatus, nativeVersion, releaseUrl, check: checkOta, apply: applyOta } = useOtaStore();
+  const otaInfo = getOtaInfo();
   const showToast = useToastStore((state) => state.show);
   const reducedMotion = useReducedMotion();
   const [deviceBiometric, setDeviceBiometric] = useState<'Face ID' | 'Touch ID' | '生物识别' | null>(null);
@@ -72,6 +77,43 @@ export default function Settings() {
       showToast('无法更新生物识别设置', 'error');
     } finally {
       setCheckingBiometric(false);
+    }
+  }
+
+  const otaBusy = otaStatus === 'checking' || otaStatus === 'downloading';
+  const versionLabel = otaInfo.shortId ? `v${otaInfo.appVersion} · ${otaInfo.shortId}` : `v${otaInfo.appVersion}`;
+  const otaBadgeLabel = otaStatus === 'checking'
+    ? '检查中…'
+    : otaStatus === 'downloading'
+      ? '下载中…'
+      : otaStatus === 'ready'
+        ? '重启生效'
+        : otaStatus === 'native' && nativeVersion
+          ? `新版 v${nativeVersion}`
+          : versionLabel;
+
+  async function handleUpdatePress() {
+    if (otaBusy) return;
+    if (otaStatus === 'ready') {
+      void haptics.selection();
+      if (!(await applyOta())) showToast('重启应用失败', 'error');
+      return;
+    }
+    if (otaStatus === 'native') {
+      void haptics.selection();
+      await Linking.openURL(releaseUrl).catch(() => showToast('无法打开下载页', 'error'));
+      return;
+    }
+    const result = await checkOta({ silent: false });
+    if (result === 'ready') {
+      void haptics.success();
+      showToast('更新已就绪，点击重启生效', 'success');
+    } else if (result === 'native') {
+      showToast('发现新版本安装包', 'info');
+    } else if (result === 'error') {
+      showToast('检查更新失败', 'error');
+    } else {
+      showToast('已是最新版本', 'success');
     }
   }
 
@@ -203,6 +245,15 @@ export default function Settings() {
                 <Text style={styles.rowTitle}>意见反馈</Text>
                 <ChevronRight size={18} color={colors.muted} />
               </PressScale>
+              <View style={styles.rowDivider} />
+              <PressScale style={styles.feedback} disabled={working || otaBusy} onPress={() => void handleUpdatePress()}>
+                <RefreshCw size={18} color={colors.sapphire} />
+                <Text style={styles.rowTitle}>{otaStatus === 'ready' ? '应用更新' : '检查更新'}</Text>
+                <View style={[styles.chip, styles.versionChip, otaStatus === 'ready' && styles.readyChip]}>
+                  <Text style={[styles.versionText, otaStatus === 'ready' && styles.readyText]}>{otaBadgeLabel}</Text>
+                </View>
+                <ChevronRight size={18} color={colors.muted} />
+              </PressScale>
             </CeramicCard>
             <View style={styles.devRow}>
               <Text style={styles.devTitle}>开发者模式</Text>
@@ -226,6 +277,12 @@ export default function Settings() {
                   {capabilities.map((capability) => <View key={capability} style={styles.chip}>
                     <Text style={styles.capability}>{capability}</Text>
                   </View>)}
+                  <View style={styles.chip}>
+                    <Text style={styles.capability}>RT {otaInfo.runtimeVersion}</Text>
+                  </View>
+                  <View style={styles.chip}>
+                    <Text style={styles.capability}>OTA {otaInfo.channel}</Text>
+                  </View>
                 </View>
               </Animated.View>
             )}
@@ -286,9 +343,14 @@ const styles = StyleSheet.create({
   switchTarget: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'center' },
   pressTile: { padding: 0 },
   trash: { flex: 1, alignItems: 'stretch', justifyContent: 'space-between', gap: 3, padding: 11, borderRadius: 18 },
-  rowCard: { padding: 0 },
+  rowCard: { padding: 0, overflow: 'hidden' },
+  rowDivider: { height: hairlineWidth, backgroundColor: colors.hairline, marginLeft: 40 },
   feedback: { flexDirection: 'row', minHeight: 53, alignItems: 'center', paddingHorizontal: 13, gap: 8 },
   rowTitle: { ...typography.body, flex: 1, fontWeight: '700' },
+  versionChip: { alignSelf: 'center', paddingHorizontal: 9, paddingVertical: 4 },
+  readyChip: { backgroundColor: '#ECFDF5' },
+  versionText: { ...typography.numbers, color: colors.sapphire, fontSize: 12, fontWeight: '600', includeFontPadding: false },
+  readyText: { color: '#059669' },
   devRow: { minHeight: 55, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12,
     borderWidth: hairlineWidth, borderColor: colors.iceBorder, borderStyle: 'dashed', borderRadius: 17 },
   devTitle: { ...typography.secondary, fontWeight: '600' },

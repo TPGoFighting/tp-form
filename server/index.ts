@@ -8,6 +8,7 @@ import aiRouter from './routes/ai.ts';
 import analyticsRouter from './routes/analytics.ts';
 import authRouter from './routes/auth.ts';
 import formsRouter from './routes/forms.ts';
+import otaRouter from './routes/ota.ts';
 import shareRouter, {
   injectShareMetaHtml,
   loadFormSchemaById,
@@ -60,6 +61,7 @@ app.use('/api', submissionsRouter);
 app.use('/api', webhooksAndFeedbackRouter);
 app.use('/api', analyticsRouter);
 app.use('/api', aiRouter);
+app.use('/api', otaRouter);
 
 // Production static serving & SSR share-meta injection for social/WeChat crawlers
 const distDir = path.resolve(__dirname, '../dist');

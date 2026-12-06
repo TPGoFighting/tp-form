@@ -7,7 +7,9 @@
     "dev": "concurrently \"tsx watch server/index.ts\" \"vite\"",
     "build": "tsc --noEmit && vite build",
     "start": "NODE_ENV=production tsx server/index.ts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "ota:publish": "node scripts/publish-ota.mjs",
+    "ota:rollback": "node scripts/publish-ota.mjs --rollback"
   },
   "dependencies": {
     "@assistant-ui/react": "^0.15.38",

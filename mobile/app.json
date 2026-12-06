@@ -3,7 +3,17 @@
     "name": "TP Form",
     "slug": "tp-form",
     "scheme": "tpform",
-    "version": "1.0.1",
+    "version": "1.0.2",
+    "runtimeVersion": "1.0.2",
+    "updates": {
+      "enabled": true,
+      "url": "https://form.tpgofighting.top/api/ota/manifest",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
+    },
     "newArchEnabled": true,
     "icon": "./assets/images/app-icon.png",
     "backgroundColor": "#EEF3FA",
@@ -14,7 +24,7 @@
     },
     "ios": {
       "bundleIdentifier": "top.tpgofighting.form",
-      "buildNumber": "2",
+      "buildNumber": "3",
       "supportsTablet": true,
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
@@ -25,7 +35,7 @@
     },
     "android": {
       "package": "top.tpgofighting.form",
-      "versionCode": 2,
+      "versionCode": 3,
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#EEF3FA"
