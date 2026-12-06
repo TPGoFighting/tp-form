@@ -10,12 +10,22 @@ on:
         description: 'Existing release tag (e.g. v1.0.0)'
         required: true
         type: string
+      platform:
+        description: 'Target platform to build'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - android
+          - ios
+          - web
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.ref }}-${{ inputs.platform || 'all' }}
   cancel-in-progress: false
 
 jobs:
@@ -45,6 +55,7 @@ jobs:
 
   web-dist:
     needs: ensure-release
+    if: ${{ (inputs.platform || 'all') == 'all' || inputs.platform == 'web' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,6 +81,7 @@ jobs:
 
   android-apk:
     needs: ensure-release
+    if: ${{ (inputs.platform || 'all') == 'all' || inputs.platform == 'android' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -87,7 +99,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
+      - name: Accept preinstalled Android SDK licenses
+        run: |
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=${SDK}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK}" >> "$GITHUB_ENV"
+          yes | "${SDK}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
       - name: Install mobile dependencies
         working-directory: mobile
         run: pnpm install --frozen-lockfile
@@ -136,6 +153,7 @@ jobs:
 
   ios-ipa:
     needs: ensure-release
+    if: ${{ (inputs.platform || 'all') == 'all' || inputs.platform == 'ios' }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
