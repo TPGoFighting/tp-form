@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "TP Form",
+    "slug": "tp-form",
+    "scheme": "tpform",
+    "version": "1.0.0",
+    "newArchEnabled": true,
+    "icon": "./assets/images/app-icon.png",
+    "backgroundColor": "#EEF3FA",
+    "splash": {
+      "image": "./assets/images/splash-mark.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#EEF3FA"
+    },
+    "ios": {
+      "bundleIdentifier": "top.tpgofighting.form",
+      "buildNumber": "1",
+      "supportsTablet": true,
+      "infoPlist": {
+        "CADisableMinimumFrameDurationOnPhone": true,
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "允许 TP Form 选择封面图片或表单附件。",
+        "NSPhotoLibraryAddUsageDescription": "允许 TP Form 将分享海报与二维码保存到相册。"
+      }
+    },
+    "android": {
+      "package": "top.tpgofighting.form",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#EEF3FA"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": ["expo-router", "expo-secure-store", ["expo-local-authentication", {
+      "faceIDPermission": "允许 TP Form 使用面容 ID 登录。"
+    }]]
+  }
+}

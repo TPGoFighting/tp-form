@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+mobile/node_modules/
+
+# Build outputs
+dist/
+mobile/dist/
+mobile/.expo/
+mobile/web-build/
+mobile/expo-env.d.ts
+
+# Generated native projects (built via expo prebuild in CI)
+mobile/android/
+mobile/ios/
+
+# Runtime SQLite database, uploads & backups (NEVER commit)
+data/
+*.db
+*.db-shm
+*.db-wal
+*.bak*
+
+# Secrets & certificates
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+
+# Release binaries
+*.apk
+*.aab
+*.ipa
+*.tar.gz
+
+# OS & logs
+.DS_Store
+*.log
+npm-debug.log*
+pnpm-debug.log*
