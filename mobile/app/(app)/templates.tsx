@@ -138,7 +138,7 @@ export default function Templates() {
             />
           </View>
           <WorkspaceOrbDock state={aiState} disabled={busy} onOpenAssistant={() => setAssistant(true)}
-            onSend={create} onCreate={() => create()} onSettings={() => router.push('/(app)/settings')} />
+            onSend={create} onCreate={() => create()} />
         </KeyboardAvoidingView>
       </SafeAreaView>
       <AiAssistantSheet visible={assistant} onClose={() => setAssistant(false)} onApplied={(id) => { setAssistant(false); openStudio(id); }} />

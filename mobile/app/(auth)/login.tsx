@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   page: { alignSelf: 'center', width: '100%', maxWidth: 450, paddingHorizontal: 22, paddingVertical: 16, gap: 18 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   identity: { minHeight: 92, paddingHorizontal: 18, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  brand: { color: colors.ink, fontSize: 26, fontWeight: '800' },
+  brand: { color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.7, includeFontPadding: false },
   fields: { gap: 7 },
   label: { ...typography.secondary, fontWeight: '700', marginTop: 4 },
   input: { minHeight: 50, borderRadius: 16, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surface, paddingHorizontal: 13, ...typography.body },

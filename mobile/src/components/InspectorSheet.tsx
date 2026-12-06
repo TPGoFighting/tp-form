@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, Switch, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { ArrowDown, ArrowUp, ChevronDown, Minus, Plus, Trash2 } from 'lucide-react-native';
 import {
   buildFormulaBlocks, evaluatePreview, formulaSymbols, parseFormulaBlocks, type FormulaBlocks, type FormulaOperator,
@@ -8,7 +8,7 @@ import { haptics } from '../lib/haptics';
 import type { FieldMeta, FieldValidation, FormField } from '../shared/schema';
 import { useDevModeStore } from '../stores/devModeStore';
 import { colors, hairlineWidth, typography } from '../theme/tokens';
-import { AppModalSheet, IconCircleButton, PillButton } from './UiPrimitives';
+import { AppModalSheet, AppSwitch, IconCircleButton, PillButton, SegmentedControl } from './UiPrimitives';
 import { fieldTypeLabel } from './FieldPickerSheet';
 
 const formats = [
@@ -50,11 +50,10 @@ function Toggle({ label, value, setValue }: { label: string; value: boolean; set
     <View style={styles.toggle}>
       <Label>{label}</Label>
       <View style={styles.switchTarget}>
-        <Switch
+        <AppSwitch
           accessibilityLabel={label}
           value={value}
           onValueChange={(next) => { void haptics.selection(); setValue(next); }}
-          trackColor={{ false: colors.iceBorder, true: colors.sapphire }}
         />
       </View>
     </View>
@@ -357,12 +356,8 @@ export function InspectorSheet({ visible, field, allFields, onClose, onChange }:
   return (
     <AppModalSheet visible={visible && Boolean(field) && (devMode || field?.type !== 'hidden')} onClose={onClose} title={field ? fieldTypeLabel(field.type) : '题目属性'}>
       {field && <>
-        <View accessibilityRole="tablist" style={styles.tabs}>
-          {([['basics', '基础'], ['rules', '规则']] as const).map(([key, label]) => (
-            <PillButton key={key} label={label} style={styles.flex} selected={tab === key} accessibilityRole="tab"
-              tone={tab === key ? 'accent' : 'neutral'} onPress={() => { setTab(key); void haptics.selection(); }} />
-          ))}
-        </View>
+        <SegmentedControl value={tab} options={[[ 'basics', '基础'], ['rules', '规则']]}
+          onChange={(key) => { setTab(key); void haptics.selection(); }} />
         {tab === 'basics'
           ? <FieldBasics key={field.id} field={field} patch={patch} updateMeta={updateMeta} />
           : <FieldRules key={field.id} field={field} allFields={allFields} updateMeta={updateMeta} devMode={devMode}
@@ -377,7 +372,6 @@ const styles = StyleSheet.create({
   label: { ...typography.body, fontWeight: '600' },
   group: { gap: 7 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  tabs: { flexDirection: 'row', gap: 6 },
   input: { minHeight: 44, paddingVertical: 9, paddingHorizontal: 12, color: colors.ink, fontSize: 15, backgroundColor: colors.surface, borderRadius: 13, borderWidth: hairlineWidth, borderColor: colors.hairline },
   toggle: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   switchTarget: { minHeight: 44, minWidth: 50, alignItems: 'center', justifyContent: 'center' },

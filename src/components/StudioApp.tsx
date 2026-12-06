@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Monitor, Smartphone, Tablet, X } from 'lucide-react';
@@ -24,9 +24,68 @@ const WorkspaceDashboard = lazy(() =>
 const DocumentEditor = lazy(() =>
   import('./studio/DocumentEditor.tsx').then((m) => ({ default: m.DocumentEditor }))
 );
-const AiFormDrawer = lazy(() =>
-  import('./AiFormDrawer.tsx').then((m) => ({ default: m.AiFormDrawer }))
-);
+const loadAiFormDrawer = () =>
+  import('./AiFormDrawer.tsx').then((m) => ({ default: m.AiFormDrawer }));
+const AiFormDrawer = lazy(loadAiFormDrawer);
+
+class AiDrawerErrorBoundary extends Component<
+  { onClose: () => void; children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <aside className="tp-glass-heavy flex h-full w-full shrink-0 flex-col items-center justify-center gap-3 border-l border-[#BFD3EE]/70 p-6 md:w-[408px]">
+        <p className="text-sm font-medium text-[#121A2B]">AI 助手加载失败</p>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => this.setState({ failed: false })}
+            className="tp-btn-primary rounded-xl px-3.5 py-2 text-xs font-semibold"
+          >
+            重试
+          </button>
+          <button
+            type="button"
+            onClick={this.props.onClose}
+            className="rounded-xl border border-[#BFD3EE]/80 bg-white px-3.5 py-2 text-xs font-medium text-[#475569]"
+          >
+            关闭
+          </button>
+        </div>
+      </aside>
+    );
+  }
+}
+
+function AiDrawerFallback({ open }: { open: boolean }) {
+  if (!open) return null;
+  return (
+    <aside
+      aria-label="AI 助手加载中"
+      className="tp-glass-heavy fixed inset-x-0 bottom-0 z-40 flex h-[78dvh] shrink-0 flex-col border-t border-[#BFD3EE]/70 md:static md:h-full md:w-[408px] md:border-t-0 md:border-l"
+    >
+      <div className="flex h-12 items-center gap-2.5 border-b border-[#BFD3EE]/60 bg-white/60 px-4 md:h-11">
+        <span className="tp-shimmer size-7 rounded-full" />
+        <span className="tp-shimmer h-3.5 w-16 rounded-full" />
+      </div>
+      <div className="flex-1 space-y-3 p-4">
+        <div className="tp-shimmer h-20 rounded-2xl" />
+        <div className="grid grid-cols-2 gap-2">
+          <div className="tp-shimmer h-10 rounded-xl" />
+          <div className="tp-shimmer h-10 rounded-xl" />
+        </div>
+      </div>
+      <div className="border-t border-[#BFD3EE]/60 p-3">
+        <div className="tp-shimmer h-16 rounded-2xl" />
+      </div>
+    </aside>
+  );
+}
 const CommandPalette = lazy(() =>
   import('./CommandPalette.tsx').then((m) => ({ default: m.CommandPalette }))
 );
@@ -95,6 +154,12 @@ function StudioShell({ formId }: { formId: string }) {
   useEffect(() => {
     if (aiOpen) setAiMounted(true);
   }, [aiOpen]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    const timer = window.setTimeout(() => { void loadAiFormDrawer(); }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [loaded]);
 
   useEffect(() => {
     if (!devMode) setCommandOpen(false);
@@ -227,17 +292,24 @@ function StudioShell({ formId }: { formId: string }) {
         </AnimatePresence>
 
         {(aiMounted || aiOpen) && (
-          <Suspense fallback={null}>
-            <AiFormDrawer
-              open={aiOpen}
-              onOpenChange={setAiOpen}
-              onOpenPreview={() => setPreviewOpen(true)}
-              onStreamingStateChange={setAiOrbState}
-            />
-          </Suspense>
+          <AiDrawerErrorBoundary onClose={() => setAiOpen(false)}>
+            <Suspense fallback={<AiDrawerFallback open={aiOpen} />}>
+              <AiFormDrawer
+                open={aiOpen}
+                onOpenChange={setAiOpen}
+                onOpenPreview={() => setPreviewOpen(true)}
+                onStreamingStateChange={setAiOrbState}
+              />
+            </Suspense>
+          </AiDrawerErrorBoundary>
         )}
 
-        <FloatingAiOrbButton open={aiOpen} onOpen={() => setAiOpen(true)} state={aiOrbState} />
+        <FloatingAiOrbButton
+          open={aiOpen}
+          onOpen={() => setAiOpen(true)}
+          onPrefetch={() => { void loadAiFormDrawer(); }}
+          state={aiOrbState}
+        />
       </div>
 
       {/* Mobile Bottom Navigation Bar */}

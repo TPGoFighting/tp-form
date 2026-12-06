@@ -5,8 +5,7 @@ import { useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, ScrollView, Share, Text, View, useWindowDimensions } from 'react-native';
-import QRCode from 'react-native-qrcode-svg';
-import { AppModalSheet, CeramicCard, PillButton, PressScale, SectionHeader, StatusBadge } from '@/components/UiPrimitives';
+import { AppModalSheet, CeramicCard, PillButton, PressScale, SectionHeader, SegmentedControl, StatusBadge } from '@/components/UiPrimitives';
 import { PosterPreview, type PosterPreviewHandle } from '@/components/PosterPreview';
 import { WeChatCardPreview } from '@/components/WeChatCardPreview';
 import { api, apiAssetUrl } from '@/lib/api';
@@ -16,7 +15,7 @@ import type { FormShareConfig, FormVersionSnapshot } from '@/shared/schema';
 import { resolveApiBase, useDevModeStore } from '@/stores/devModeStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { useToastStore } from '@/stores/toastStore';
-import { colors } from '@/theme/tokens';
+import { colors, hairlineWidth } from '@/theme/tokens';
 import { Choices, Input, report, StudioScreen, ui, useStudio } from './_layout';
 
 export default function PublishScreen() {
@@ -25,7 +24,7 @@ export default function PublishScreen() {
   const editor = useEditorStore();
   const schema = editor.schema?.id === id ? editor.schema : null;
   const devMode = useDevModeStore((s) => s.devMode);
-  const [tab, setTab] = useState<'card' | 'links' | 'versions'>('card');
+  const [tab, setTab] = useState<'card' | 'poster' | 'links' | 'versions'>('card');
   const [variant, setVariant] = useState<'square' | 'wide'>('square');
   const [versions, setVersions] = useState<FormVersionSnapshot[]>();
   const [rollback, setRollback] = useState<FormVersionSnapshot>();
@@ -60,6 +59,7 @@ export default function PublishScreen() {
   const publicUrl = slug ? apiAssetUrl('/f/' + encodeURIComponent(slug), origin) : direct;
   const posterUrl = publicUrl + '?utm_source=poster';
   const share = schema.share ?? {};
+  const activeCover = resolveShareCoverKey(schema);
   const publish = schema.status !== 'published' || schema.hasUnpublishedChanges;
   const update = (patch: Partial<FormShareConfig>) => editor.mutateSchema((draft) => { draft.share = { ...draft.share, ...patch }; });
   const run = async (task: () => Promise<unknown>) => {
@@ -94,26 +94,33 @@ export default function PublishScreen() {
   const trackedUrl = new URL(publicUrl);
   for (const [key, value] of Object.entries(params)) if (value.trim()) trackedUrl.searchParams.set('utm_' + key, value.trim());
 
-  return <StudioScreen title="发布">
-    <Choices value={tab} onChange={setTab} options={[[ 'card', '分享卡片'], ['links', '分享链接'], ['versions', '版本历史']]} />
-    {tab === 'card' && <>
+  return <StudioScreen title="发布" action={
+    <PillButton label={busy || editor.publishing ? '处理中…' : publish ? `发布 v${Math.max(schema.version, (schema.publishedVersion ?? 0) + 1)}` : '同步'}
+      tone="primary" disabled={busy || editor.publishing} onPress={() => void sync()} />
+  }>
+    <SegmentedControl value={tab} onChange={setTab} options={[[ 'card', '卡片'], ['poster', '海报'], ['links', '链接'], ['versions', '版本']]} />
+    {tab === 'card' && (
       <CeramicCard style={ui.card}>
-        <Choices value={variant} onChange={setVariant} options={[[ 'square', '微信方图'], ['wide', '宽图']]} />
+        <SegmentedControl value={variant} onChange={setVariant} options={[[ 'square', '微信方图'], ['wide', '宽图']]} />
         <WeChatCardPreview schema={schema} variant={variant} origin={origin} />
         <Input label="卡片标题" value={share.title ?? ''} placeholder={schema.title} maxLength={80} onChangeText={(title) => update({ title })} />
         <Input label="角标" maxLength={12} value={share.badge ?? ''} onChangeText={(badge) => update({ badge })} />
         <Choices value={share.badge} options={SHARE_BADGE_PRESETS.map((badge) => [badge, badge])} onChange={(badge) => update({ badge })} />
         <Input label="卡片摘要" multiline maxLength={140} value={share.description ?? ''} placeholder={schema.description || '卡片摘要'} onChangeText={(description) => update({ description })} />
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={ui.row}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -14 }}
+          contentContainerStyle={[ui.row, { paddingHorizontal: 14 }]}>
           {SHARE_COVER_OPTIONS.map(({ key, label }) => <PressScale key={key} accessibilityLabel={label}
-            accessibilityState={{ selected: resolveShareCoverKey(schema) === key }} onPress={() => update({ coverPreset: key })}
-            style={{ padding: 2, borderWidth: 2, borderRadius: 12, borderColor: resolveShareCoverKey(schema) === key ? colors.sapphire : 'transparent' }}>
+            accessibilityState={{ selected: activeCover === key }} onPress={() => update({ coverPreset: key })}
+            style={{ borderWidth: activeCover === key ? 2 : hairlineWidth, padding: activeCover === key ? 2 : 4 - hairlineWidth,
+              borderRadius: 12, borderCurve: 'continuous', borderColor: activeCover === key ? colors.sapphire : colors.iceBorder }}>
             <Image source={shareCovers[key].square} style={{ width: 62, height: 62, borderRadius: 8 }} contentFit="cover" />
           </PressScale>)}
         </ScrollView>
       </CeramicCard>
+    )}
+    {tab === 'poster' && (
       <CeramicCard style={[ui.card, { alignItems: 'center' }]}>
-        <View style={[ui.row, { alignSelf: 'stretch', justifyContent: 'space-between' }]}><Text style={ui.title}>750×1200 海报</Text><QRCode value={posterUrl} size={56} /></View>
+        <Text style={[ui.title, { alignSelf: 'stretch', fontVariant: ['tabular-nums'] }]}>750×1200 海报</Text>
         <PosterPreview ref={poster} schema={schema} origin={origin} shareUrl={posterUrl} width={Math.min(300, width - 66)} encrypted={devMode && schema.security.e2eeEnabled} />
         <View style={ui.wrap}><PillButton label="保存海报" disabled={busy} onPress={() => void run(() => capture(false))} />
           <PillButton label="原生分享" disabled={busy} tone="primary" onPress={() => void run(async () => {
@@ -124,7 +131,7 @@ export default function PublishScreen() {
             } else await Share.share({ message: publicUrl });
           })} /></View>
       </CeramicCard>
-    </>}
+    )}
     {tab === 'links' && <>
       {([[ '短链接', slug ? publicUrl : null], ['直链', direct]] as const).map(([label, link]) =>
         <CeramicCard key={label} style={ui.card}><SectionHeader title={label} action={link ? <PillButton label="复制" onPress={() => void copy(link)} /> : undefined} />
@@ -151,8 +158,6 @@ export default function PublishScreen() {
         <Text style={ui.muted}>{new Date(entry.createdAt).toLocaleString()}</Text>
       </CeramicCard>)}
     </>}
-    <PillButton label={busy || editor.publishing ? '处理中…' : publish ? `发布 v${Math.max(schema.version, (schema.publishedVersion ?? 0) + 1)}` : '同步卡片'}
-      tone="primary" disabled={busy || editor.publishing} onPress={() => void sync()} />
     <AppModalSheet visible={Boolean(rollback)} title={`回滚草稿至 v${rollback?.version ?? ''}`} onClose={() => { if (!busy) setRollback(undefined); }}>
       <PillButton label="确认回滚" tone="danger" disabled={busy} onPress={() => void run(async () => {
         if (!rollback || !await editor.saveNow()) throw new Error('请先保存草稿');

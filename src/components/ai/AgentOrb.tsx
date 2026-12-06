@@ -269,7 +269,7 @@ export function OdysseyAiOrbAvatar({
     >
       <svg
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-[0.2] mix-blend-overlay"
+        className="pointer-events-none absolute inset-0 opacity-[0.12] mix-blend-overlay"
         width="100%"
         height="100%"
         xmlns="http://www.w3.org/2000/svg"
@@ -284,7 +284,7 @@ export function OdysseyAiOrbAvatar({
       </svg>
       <svg
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-[0.2] mix-blend-overlay"
+        className="pointer-events-none absolute inset-0 opacity-[0.12] mix-blend-overlay"
         width="100%"
         height="100%"
         xmlns="http://www.w3.org/2000/svg"
@@ -350,10 +350,12 @@ export function AgentOrb({ state }: { state: AgentOrbState }) {
 export function FloatingAiOrbButton({
   open,
   onOpen,
+  onPrefetch,
   state = 'idle',
 }: {
   open: boolean;
   onOpen: () => void;
+  onPrefetch?: () => void;
   state?: AgentOrbState;
 }) {
   const [dock, setDock] = useState<DockState>(() => loadSavedDock());
@@ -602,10 +604,12 @@ export function FloatingAiOrbButton({
                 onPointerUp={finishGesture}
                 onPointerCancel={finishGesture}
                 onPointerEnter={(e) => {
+                  onPrefetch?.();
                   if (e.pointerType !== 'touch' && !draggingRef.current) setHovered(true);
                 }}
                 onPointerLeave={() => setHovered(false)}
                 onFocus={() => {
+                  onPrefetch?.();
                   if (!draggingRef.current) setHovered(true);
                 }}
                 onBlur={() => setHovered(false)}
@@ -618,26 +622,26 @@ export function FloatingAiOrbButton({
                       }
                 }
                 transition={SPRING_SNAPPY}
-                aria-label="展开 AI 建表助手 (⌘J)，可拖动至屏幕左右边缘"
-                className={`group relative flex size-[54px] select-none touch-none items-center justify-center rounded-full border bg-white/90 p-[4px] backdrop-blur-xl transition-[border-color,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB] ${
+                aria-label="展开 AI 助手 (⌘J)，可拖动至屏幕左右边缘"
+                className={`group relative flex size-[54px] select-none touch-none items-center justify-center rounded-full bg-transparent p-0 transition-shadow duration-200 focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-[#2563EB] ${
                   dragging
-                    ? 'cursor-grabbing border-[#3B82F6] shadow-[0_24px_48px_-10px_rgba(37,99,235,0.48),0_4px_14px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,1)]'
-                    : 'cursor-grab border-[#BFD3EE]/85 shadow-[0_14px_34px_-10px_rgba(37,99,235,0.34),0_2px_8px_rgba(15,23,42,0.06),inset_0_1px_0_rgba(255,255,255,1)] hover:border-[#60A5FA] hover:shadow-[0_18px_40px_-8px_rgba(37,99,235,0.46),0_2px_10px_rgba(15,23,42,0.08)]'
+                    ? 'cursor-grabbing shadow-[0_20px_44px_-6px_rgba(20,102,216,0.52)]'
+                    : 'cursor-grab shadow-[0_12px_32px_-6px_rgba(20,102,216,0.38)] hover:shadow-[0_16px_38px_-4px_rgba(20,102,216,0.50)]'
                 }`}
               >
-                {/* Subtle ambient ice-blue halo breathing beneath the porcelain bezel */}
+                {/* Frameless ambient sapphire halo matching native @odysseyui Orb */}
                 {!reduced && (
                   <motion.span
                     aria-hidden="true"
                     animate={{
-                      scale: dragging || hovered ? [1.06, 1.18, 1.06] : [0.98, 1.08, 0.98],
-                      opacity: dragging ? [0.6, 0.85, 0.6] : hovered ? [0.5, 0.8, 0.5] : [0.22, 0.42, 0.22],
+                      scale: dragging || hovered ? [1.08, 1.24, 1.08] : [1, 1.12, 1],
+                      opacity: dragging ? [0.65, 0.9, 0.65] : hovered ? [0.55, 0.82, 0.55] : [0.36, 0.56, 0.36],
                     }}
                     transition={{ duration: 3.4, repeat: Infinity, ease: 'easeInOut' }}
-                    className="pointer-events-none absolute -inset-2 -z-10 rounded-full"
+                    className="pointer-events-none absolute -inset-3.5 -z-10 rounded-full"
                     style={{
                       background:
-                        'radial-gradient(circle, rgba(96,165,250,0.48) 0%, rgba(147,197,253,0) 70%)',
+                        'radial-gradient(circle, rgba(20,102,216,0.38) 0%, rgba(96,165,250,0.18) 45%, rgba(147,197,253,0) 74%)',
                     }}
                   />
                 )}

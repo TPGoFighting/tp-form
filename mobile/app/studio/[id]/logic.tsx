@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Defs, G, Marker, Path, Polygon, Rect, Text as SvgText } from 'react-native-svg';
-import { AppModalSheet, CeramicCard, PillButton, PressScale } from '@/components/UiPrimitives';
+import { AppModalSheet, CeramicCard, PillButton, PressScale, SegmentedControl } from '@/components/UiPrimitives';
 import { detectLogicCycles } from '@/shared/logicEngine';
 import type { FormSchema, LogicActionType, LogicOperator, LogicRule } from '@/shared/schema';
 import { useAiStore } from '@/stores/aiStore';
@@ -50,7 +50,7 @@ export default function LogicScreen() {
     && draft.actions.every((part) => part.type === 'jump_submit' || (part.type === 'jump_page' ? pageChoices : fieldChoices).some(([key]) => key === part.targetId));
 
   return <StudioScreen title="条件逻辑">
-    <Choices value={tab} onChange={setTab} options={[[ 'rules', '规则列表'], ['map', '流转图谱']]} />
+    <SegmentedControl value={tab} onChange={setTab} options={[[ 'rules', '规则列表'], ['map', '流转图谱']]} />
     {cycle && <Text style={[ui.body, { alignSelf: 'flex-start', padding: 8, borderRadius: 12, backgroundColor: colors.pausedWash, color: colors.paused }]}>检测到跳页循环</Text>}
     {tab === 'rules' ? <>
       {!candidate && <PillButton label="+ 新增规则" tone="primary" disabled={!fieldChoices.length} onPress={newRule} />}

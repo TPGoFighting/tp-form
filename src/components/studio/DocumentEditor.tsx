@@ -232,7 +232,7 @@ export function DocumentEditor() {
     '--doc-line': dark ? 'rgba(148, 163, 184, 0.24)' : 'rgba(191, 211, 238, 0.72)',
     '--doc-wash': dark ? 'rgba(96, 165, 250, 0.08)' : 'rgba(229, 239, 251, 0.52)',
     '--doc-focus': dark ? '#60A5FA' : '#2563EB',
-    '--doc-required': dark ? '#60A5FA' : '#2563EB',
+    '--doc-required': dark ? '#F87171' : '#DC2626',
     '--doc-highlight-ring': '#3B82F6',
     '--doc-highlight-bg': 'rgba(59, 130, 246, 0.08)',
     accentColor: form.theme.accentColor,

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import {
-  ChartNoAxesColumn, Copy, Eye, FolderInput, LayoutTemplate, ListChecks, MoreHorizontal,
+  ArrowUpDown, ChartNoAxesColumn, Copy, Eye, FolderInput, LayoutTemplate, ListChecks, MoreHorizontal,
   Pause, Pencil, Play, Search, Settings, Share2, Trash2,
 } from 'lucide-react-native';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -60,7 +60,7 @@ function FormTile({ form, onOpen, onActions }: { form: FormSummary; onOpen: () =
           </Text>
         </View>
       </PressScale>
-      <IconCircleButton label="表单操作" style={styles.more} onPress={onActions}><MoreHorizontal size={19} color={colors.ink} /></IconCircleButton>
+      <IconCircleButton label="表单操作" style={styles.more} hitSlop={8} onPress={onActions}><MoreHorizontal size={17} color={colors.ink} /></IconCircleButton>
     </CeramicCard>
   );
 }
@@ -111,7 +111,7 @@ export default function Workspace() {
     .sort((a, b) => (sort === 'responses' ? b.submissionCount - a.submissionCount : 0) || b.updatedAt.localeCompare(a.updatedAt));
   const stats = [
     ['今日', today ?? '—'],
-    ['收集中', forms.filter((form) => formStatus(form) === 'published').length],
+    ['已发布', forms.filter((form) => formStatus(form) === 'published').length],
     ['总答卷', forms.reduce((total, form) => total + form.submissionCount, 0)],
   ] as const;
   const closeActions = () => setSelectedId(null);
@@ -188,12 +188,12 @@ export default function Workspace() {
             <View style={styles.header}>
               <View style={styles.heading}>
                 <Text accessibilityRole="header" numberOfLines={1} style={[typography.title, styles.workspaceTitle]}>{brandAiCopy(workspaceName)}</Text>
-                <Text style={styles.count}>{forms.length}</Text>
+                <View style={styles.count}><Text style={styles.countLabel}>{forms.length}</Text></View>
               </View>
               <View style={styles.headerActions}>
-                <IconCircleButton label="搜索" onPress={() => router.push('/(app)/search')}><Search size={19} color={colors.ink} /></IconCircleButton>
-                <IconCircleButton label="模板" onPress={openTemplates}><LayoutTemplate size={19} color={colors.ink} /></IconCircleButton>
-                <IconCircleButton label="设置" onPress={openSettings}><Settings size={19} color={colors.ink} /></IconCircleButton>
+                <IconCircleButton glass label="搜索" onPress={() => router.push('/(app)/search')}><Search size={19} color={colors.ink} /></IconCircleButton>
+                <IconCircleButton glass label="模板" onPress={openTemplates}><LayoutTemplate size={19} color={colors.ink} /></IconCircleButton>
+                <IconCircleButton glass label="设置" onPress={openSettings}><Settings size={19} color={colors.ink} /></IconCircleButton>
               </View>
             </View>
             <FlatList
@@ -212,7 +212,8 @@ export default function Workspace() {
                       ))}
                     </ScrollView>
                     <PillButton accessibilityLabel={sort === 'latest' ? '当前按最新排序，切换至按答卷排序' : '当前按答卷排序，切换至按最新排序'}
-                      label={sort === 'latest' ? '最新' : '答卷'} onPress={() => { setSort(sort === 'latest' ? 'responses' : 'latest'); void haptics.selection(); }} />
+                      label={sort === 'latest' ? '最新' : '答卷'} icon={<ArrowUpDown size={13} color={colors.secondary} />}
+                      onPress={() => { setSort(sort === 'latest' ? 'responses' : 'latest'); void haptics.selection(); }} />
                   </View>
                   <View style={styles.stats}>
                     {stats.map(([label, value]) => (
@@ -253,7 +254,7 @@ export default function Workspace() {
             />
           </View>
           <WorkspaceOrbDock state={aiState} disabled={busy} onOpenAssistant={() => setAssistant(true)}
-            onSend={create} onCreate={() => create()} onSettings={openSettings} />
+            onSend={create} onCreate={() => create()} />
         </KeyboardAvoidingView>
       </SafeAreaView>
       <AiAssistantSheet visible={assistant} onClose={() => setAssistant(false)} onApplied={(id) => { setAssistant(false); openStudio(id); }} />
@@ -305,7 +306,8 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingHorizontal: 14, paddingVertical: 8 },
   heading: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
   workspaceTitle: { flexShrink: 1 },
-  count: { ...typography.numbers, fontSize: 12, fontWeight: '700', color: colors.sapphire, backgroundColor: colors.sapphireWash, borderRadius: 99, paddingHorizontal: 7, paddingVertical: 3 },
+  count: { backgroundColor: colors.sapphireWash, borderRadius: 999, borderCurve: 'continuous', paddingHorizontal: 7, paddingVertical: 3 },
+  countLabel: { ...typography.numbers, fontSize: 12, fontWeight: '700', color: colors.sapphire, includeFontPadding: false },
   headerActions: { flexDirection: 'row', gap: 5 },
   content: { paddingHorizontal: 14, paddingTop: 4 },
   deck: { gap: 10, marginBottom: 13 },
@@ -313,17 +315,18 @@ const styles = StyleSheet.create({
   filters: { gap: 6, paddingVertical: 2 },
   stats: { flexDirection: 'row', gap: 8 },
   stat: { flex: 1, minWidth: 0, padding: 11, gap: 3, borderRadius: 17 },
-  statValue: { ...typography.numbers, color: colors.ink, fontSize: 27, fontWeight: '800' },
+  statValue: { ...typography.numbers, color: colors.ink, fontSize: 27, fontWeight: '800', letterSpacing: -0.7, includeFontPadding: false },
   offline: { ...typography.secondary, alignSelf: 'flex-start', color: colors.paused },
-  columns: { gap: 10, marginBottom: 11 },
-  cell: { flex: 1, minWidth: 0, maxWidth: '50%' },
-  formCard: { padding: 0, borderRadius: 17 },
-  formTouch: { alignItems: 'stretch', borderRadius: 17 },
-  cover: { aspectRatio: 1.6, margin: 3, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.sapphireWash },
+  columns: { gap: 10, marginBottom: 11, alignItems: 'stretch' },
+  cell: { flex: 1, minWidth: 0, maxWidth: '50%', alignSelf: 'stretch' },
+  formCard: { flex: 1, alignSelf: 'stretch', padding: 0, borderRadius: 17 },
+  formTouch: { flex: 1, alignSelf: 'stretch', alignItems: 'stretch', borderRadius: 17, borderCurve: 'continuous' },
+  cover: { aspectRatio: 1.6, margin: 3, borderRadius: 14, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.sapphireWash },
   badge: { position: 'absolute', top: 6, left: 6 },
-  more: { position: 'absolute', top: 4, right: 4, backgroundColor: colors.glass },
-  formText: { gap: 5, minHeight: 70, paddingHorizontal: 10, paddingTop: 5, paddingBottom: 10 },
-  formTitle: { ...typography.body, fontWeight: '700' },
+  more: { position: 'absolute', top: 8, right: 8, width: 30, height: 30, minWidth: 30, minHeight: 30, borderRadius: 15,
+    backgroundColor: 'rgba(255,255,255,0.92)', borderColor: 'rgba(18,26,43,0.08)', boxShadow: '0px 2px 6px rgba(15,23,42,0.10)' },
+  formText: { flex: 1, justifyContent: 'space-between', gap: 5, paddingHorizontal: 10, paddingTop: 5, paddingBottom: 10 },
+  formTitle: { ...typography.body, fontWeight: '700', lineHeight: 20, minHeight: 40, includeFontPadding: false },
   numbers: { ...typography.secondary, ...typography.numbers },
   emptyCenter: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 10 },
   empty: { width: '100%', maxWidth: 360, padding: 12, alignItems: 'center', gap: 14 },

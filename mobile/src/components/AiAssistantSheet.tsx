@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ArrowLeft, ArrowUp, Check, ChevronDown, CircleDot, Square } from 'lucide-react-native';
 import { brandAiCopy } from '../lib/api';
 import { haptics } from '../lib/haptics';
@@ -9,10 +9,13 @@ import { useDevModeStore } from '../stores/devModeStore';
 import { useEditorStore } from '../stores/editorStore';
 import { colors, hairlineWidth, typography } from '../theme/tokens';
 import { AiOrbAvatar } from './AiOrbAvatar';
-import { AppModalSheet, CeramicCard, IconCircleButton, PillButton } from './UiPrimitives';
+import { AppModalSheet, AppSwitch, CeramicCard, IconCircleButton, PillButton, SegmentedControl } from './UiPrimitives';
 import { fieldTypeLabel } from './FieldPickerSheet';
 
-const starters = ['黑客松报名', 'NPS 单题调研', '周边预购 + 自动算价', '追加手写签名'] as const;
+const starters = {
+  new: ['黑客松报名', 'NPS 单题调研', '周边预购 + 自动算价', '活动签到登记'],
+  refine: ['追加手写签名', '精简字段文案', '加一页补充信息', '切换单题卡片'],
+};
 
 function ModelOptions() {
   const ai = useAiStore();
@@ -34,14 +37,14 @@ function ModelOptions() {
       <View style={styles.toggle}>
         <Text style={styles.strong}>自动应用</Text>
         <View style={styles.switchTarget}>
-          <Switch accessibilityLabel="自动应用" value={ai.autoApply} trackColor={{ true: colors.sapphire, false: colors.iceBorder }}
+          <AppSwitch accessibilityLabel="自动应用" value={ai.autoApply}
             onValueChange={(value) => { ai.setAutoApply(value); void haptics.selection(); }} />
         </View>
       </View>
       {devMode && (
         <>
           <PillButton label="自定义 OpenAI 端点" accessibilityState={{ expanded: customOpen }} onPress={() => setCustomOpen(!customOpen)}
-            icon={<ChevronDown size={16} color={colors.secondary} />} />
+            trailingIcon={<ChevronDown size={16} color={colors.secondary} />} />
           {customOpen && (
             <>
               <TextInput accessibilityLabel="OpenAI 接口地址" placeholder="接口地址" placeholderTextColor={colors.muted} keyboardType="url" autoCapitalize="none"
@@ -165,7 +168,7 @@ export function AiAssistantSheet({ visible, onClose, formId, currentSchema, init
     <AppModalSheet visible={visible} onClose={onClose} scroll={panel !== 'chat'}
       title={panel === 'chat' ? 'AI 助手' : panel === 'models' ? '选择模型' : panel === 'preview' ? '预览' : '条件逻辑'}
       headerAction={panel === 'chat'
-        ? <PillButton label={selectedLabel} onPress={() => setPanel('models')} icon={<ChevronDown size={14} color={colors.secondary} />} />
+        ? <PillButton label={selectedLabel} onPress={() => setPanel('models')} trailingIcon={<ChevronDown size={14} color={colors.secondary} />} />
         : headerBack}
       footer={panel === 'chat' && (
         <View style={styles.compose}>
@@ -190,20 +193,14 @@ export function AiAssistantSheet({ visible, onClose, formId, currentSchema, init
             <View style={[styles.statusDot, { backgroundColor: ai.online ? colors.published : colors.muted }]} />
             <Text style={styles.small}>{ai.online ? '在线' : '离线'}</Text>
           </View>
-          <View style={styles.pills}>
-            <PillButton label="新建" selected={mode === 'new'} tone={mode === 'new' ? 'accent' : 'neutral'} onPress={() => setMode('new')} />
-            <PillButton label="微调" selected={mode === 'refine'} tone={mode === 'refine' ? 'accent' : 'neutral'} disabled={!formId}
-              onPress={() => setMode('refine')} />
-          </View>
+          <SegmentedControl style={styles.modeControl} value={mode} options={[[ 'new', '新建'], ['refine', '微调']]}
+            disabledValue={formId ? undefined : 'refine'} onChange={setMode} />
         </View>
         <ScrollView ref={messages} style={styles.messages} contentContainerStyle={styles.messageStack} keyboardShouldPersistTaps="handled"
           onContentSizeChange={() => messages.current?.scrollToEnd({ animated: false })}>
           {!thread.messages.length && (
             <View style={styles.pills}>
-              {starters.map((text) => <PillButton key={text} label={text} onPress={() => {
-                if (text === '追加手写签名' && formId) setMode('refine');
-                setPrompt(text);
-              }} />)}
+              {starters[mode].map((text) => <PillButton key={text} label={text} onPress={() => setPrompt(text)} />)}
             </View>
           )}
           {thread.messages.map((message, index) => (
@@ -257,6 +254,7 @@ export function AiAssistantSheet({ visible, onClose, formId, currentSchema, init
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   toolbar: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
+  modeControl: { width: 152 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 4 },
   statusDot: { height: 6, width: 6, borderRadius: 3, marginLeft: 4 },

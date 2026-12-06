@@ -1,12 +1,12 @@
-import { Stack, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
+import { Stack, useGlobalSearchParams, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Switch, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode, type Ref } from 'react';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AiAssistantSheet } from '@/components/AiAssistantSheet';
 import { FieldPickerSheet, createField } from '@/components/FieldPickerSheet';
 import { StudioOrbDock, type StudioDockView } from '@/components/FloatingOrbDock';
-import { AppModalSheet, IconCircleButton, PillButton, StageBackground } from '@/components/UiPrimitives';
+import { AppModalSheet, AppSwitch, IconCircleButton, PillButton, StageBackground } from '@/components/UiPrimitives';
 import { apiAssetUrl, brandAiCopy } from '@/lib/api';
 import { shareCovers } from '@/lib/assets';
 import { useAuthStore } from '@/stores/authStore';
@@ -26,7 +26,8 @@ export const ui = StyleSheet.create({
   body: { ...typography.body, ...typography.numbers },
   muted: { ...typography.secondary, ...typography.numbers },
   title: typography.title,
-  input: { minHeight: 44, borderRadius: 12, borderWidth: 1, borderColor: colors.iceBorder, backgroundColor: colors.surface, color: colors.ink, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15 },
+  input: { minHeight: 44, borderRadius: 12, borderCurve: 'continuous', borderWidth: 1, borderColor: colors.iceBorder, backgroundColor: colors.surface, color: colors.ink, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, includeFontPadding: false },
+  dropdown: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   fill: { flex: 1 },
 });
 
@@ -57,7 +58,7 @@ export function Input({ label, style, ...props }: TextInputProps & { label?: str
 export function Toggle({ label, value, onChange, inverse }: { label: string; value: boolean; onChange: (value: boolean) => void; inverse?: boolean }) {
   return <View style={[ui.row, { minHeight: 44, justifyContent: 'space-between' }]}>
     <Text style={[ui.body, ui.fill, inverse && { color: colors.surface }]}>{label}</Text>
-    <Switch accessibilityLabel={label} hitSlop={8} value={value} onValueChange={onChange} trackColor={{ true: colors.sapphire }} />
+    <AppSwitch accessibilityLabel={label} hitSlop={8} value={value} onValueChange={onChange} />
   </View>;
 }
 
@@ -66,19 +67,21 @@ export function Choices<T extends string>({ options, value, onChange }: { option
     <PillButton key={key} label={label} selected={value === key} tone={value === key ? 'accent' : 'neutral'} onPress={() => onChange(key)} />)}</View>;
 }
 
-export function StudioScreen({ title, children, action, header }: { title: string; children?: ReactNode; action?: ReactNode; header?: ReactNode }) {
+export function StudioScreen({ title, children, action, header, scrollRef }: {
+  title: string; children?: ReactNode; action?: ReactNode; header?: ReactNode; scrollRef?: Ref<ScrollView>;
+}) {
   const router = useRouter();
   const { id } = useStudio();
   return <StageBackground style={ui.fill}>
     <SafeAreaView edges={['top', 'left', 'right']} style={ui.fill}>
       <View style={[ui.row, { minHeight: 48, paddingHorizontal: 8 }]}>
-        <IconCircleButton label="返回" onPress={() => router.replace(title === '编辑画布' ? '/(app)' : { pathname: '/studio/[id]', params: { id } })}>
+        <IconCircleButton glass label="返回" onPress={() => router.replace(title === '编辑画布' ? '/(app)' : { pathname: '/studio/[id]', params: { id } })}>
           <ChevronLeft size={22} color={colors.ink} />
         </IconCircleButton>
-        {header ?? <Text style={[ui.title, ui.fill]} numberOfLines={1}>{title}</Text>}
+        {header ?? <Text style={[ui.title, ui.fill, { minWidth: 0 }]} numberOfLines={1}>{title}</Text>}
         {action}
       </View>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 158, gap: 14, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
+      <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 158, gap: 14, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
         {children}
       </ScrollView>
     </SafeAreaView>
@@ -89,6 +92,7 @@ export default function StudioLayout() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const path = usePathname();
+  const { view } = useGlobalSearchParams<{ view?: string }>();
   const schema = useEditorStore((s) => s.schema?.id === id ? s.schema : null);
   const hydrated = useAuthStore((s) => s.hydrated);
   const canLoad = useAuthStore((s) => Boolean(s.user && s.token));
@@ -110,7 +114,7 @@ export default function StudioLayout() {
     setSheet(null);
     router.push({ pathname: '/f/[id]', params: { id, preview: '1', artifact } });
   };
-  const navigate = (view: StudioDockView | 'publish') => {
+  const navigate = (view: StudioDockView) => {
     setSheet(null);
     switch (view) {
       case 'canvas': router.replace({ pathname: '/studio/[id]', params: { id } }); break;
@@ -129,8 +133,10 @@ export default function StudioLayout() {
     setResolving(false);
     if (!ok) report(new Error(useEditorStore.getState().saveError ?? '保存失败'));
   };
-  const segment = path.split('/')[3];
-  const currentView: StudioDockView | undefined = !segment ? 'canvas' : segment === 'publish' ? undefined : segment as StudioDockView;
+  const segment = path.split('/')[3] as StudioDockView | undefined;
+  const currentView: StudioDockView = segment === 'logic' && view === 'logic-map' ? view
+    : segment === 'integrations' && (view === 'security' || view === 'outbox') ? view
+    : segment ?? 'canvas';
 
   return <Studio.Provider value={{ id, add: () => setSheet('field'), assistant }}>
     <Stack screenOptions={{ headerShown: false, animation: 'none' }} />
@@ -142,7 +148,7 @@ export default function StudioLayout() {
     </StageBackground>}
     {schema && <>
       <StudioOrbDock state={orb} currentView={currentView} onOpenAssistant={() => setSheet('ai')} onView={navigate}
-        onAddField={() => setSheet('field')} onPreview={() => openPreview()} onPublish={() => navigate('publish')} />
+        onAddField={() => setSheet('field')} onPreview={() => openPreview()} />
       <FieldPickerSheet visible={sheet === 'field'} onClose={() => setSheet(null)} onSelect={(type) => {
         const field = createField(type);
         const editor = useEditorStore.getState();

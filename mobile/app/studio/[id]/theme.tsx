@@ -3,7 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Eye, EyeOff } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { CeramicCard, IconCircleButton, PillButton, PressScale } from '@/components/UiPrimitives';
+import { CeramicCard, IconCircleButton, PillButton, PressScale, SegmentedControl } from '@/components/UiPrimitives';
 import { api } from '@/lib/api';
 import type { FormCover, FormSettings, ThemeConfig } from '@/shared/schema';
 import { useDevModeStore } from '@/stores/devModeStore';
@@ -62,7 +62,7 @@ export default function ThemeScreen() {
   };
 
   return <StudioScreen title="外观与设置" action={<PillButton label={editor.saving ? '保存中…' : '保存'} tone="primary" onPress={() => void save()} />}>
-    <Choices value={tab} onChange={setTab} options={[[ 'appearance', '外观'], ['collection', '收集设置']]} />
+    <SegmentedControl value={tab} onChange={setTab} options={[[ 'appearance', '外观'], ['collection', '收集设置']]} />
     {tab === 'appearance' ? <>
       <View style={ui.row}>{([['classic', '经典分页'], ['card', '单题卡片']] as const).map(([mode, label]) =>
         <PressScale key={mode} accessibilityState={{ selected: schema.displayMode === mode }} style={ui.fill} onPress={() => editor.mutateSchema((draft) => { draft.displayMode = mode; })}>

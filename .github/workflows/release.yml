@@ -138,6 +138,7 @@ jobs:
         working-directory: mobile/android
         env:
           ORG_GRADLE_PROJECT_newArchEnabled: "true"
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: "arm64-v8a"
         run: ./gradlew assembleRelease --no-daemon --stacktrace
       - name: Upload Android APK to Release
         env:

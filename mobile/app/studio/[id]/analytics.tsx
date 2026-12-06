@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Fragment, useCallback, useEffect, useState } from 'react';
+import { Sparkles } from 'lucide-react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Rect, Text as SvgText } from 'react-native-svg';
-import { AiOrbAvatar } from '@/components/AiOrbAvatar';
 import { CeramicCard, PillButton, SectionHeader } from '@/components/UiPrimitives';
 import { api } from '@/lib/api';
 import type { AiSubmissionInsights, AnalyticsSummary, SubmissionRecord } from '@/shared/schema';
@@ -12,11 +12,54 @@ import { colors } from '@/theme/tokens';
 import { Choices, report, StudioScreen, ui, useStudio } from './_layout';
 
 const percent = (value: number) => `${Math.round(value * 10) / 10}%`;
-function Bar({ label, value, ratio }: { label: string; value: string | number; ratio: number }) {
-  return <View style={{ gap: 5 }}><View style={ui.row}><Text style={[ui.body, ui.fill]} numberOfLines={1}>{label}</Text><Text style={ui.muted}>{value}</Text></View>
+function formatDuration(ms: number) {
+  const seconds = ms / 1000;
+  return seconds < 60 ? `${seconds.toFixed(1)} 秒` : `${Math.floor(seconds / 60)} 分 ${Math.floor(seconds % 60)} 秒`;
+}
+
+function Bar({ label, value, ratio, showPercent }: { label: string; value: string | number; ratio: number; showPercent?: boolean }) {
+  return <View style={{ gap: 5 }}><View style={ui.row}>
+    <Text style={[ui.body, ui.fill]} numberOfLines={1}>{label}</Text><Text style={ui.muted}>{value}</Text>
+    {showPercent && <Text style={styles.funnelPercent}>{percent(ratio)}</Text>}
+  </View>
     <View style={{ height: 6, backgroundColor: colors.sapphireWash, borderRadius: 8 }}>
       <View style={{ height: 6, borderRadius: 8, backgroundColor: colors.sapphire, width: `${Math.max(0, Math.min(100, ratio))}%` }} />
     </View>
+  </View>;
+}
+
+function DailyTrend({ trend }: { trend: NonNullable<AnalyticsSummary['dailyTrend']> }) {
+  const [available, setAvailable] = useState(0);
+  const peak = Math.max(...trend.map((point) => point.completions));
+  const active = peak > 0 ? trend.findIndex((point) => point.completions === peak) : trend.length - 1;
+  const minColumn = Math.max(30, String(peak).length * 6 + 6);
+  const column = Math.max(minColumn, (available - 8) / trend.length);
+  const width = column * trend.length + 8;
+  const barWidth = Math.min(16, column * 0.68);
+  const baseline = 98;
+  return <View onLayout={({ nativeEvent }) => setAvailable(nativeEvent.layout.width)}>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+      <Svg width={width} height={122} accessibilityLabel={trend.map(({ date, completions }) => `${date} ${completions}`).join('，')}>
+        {[42, 70].map((y) => <Line key={y} x1={4} y1={y} x2={width - 4} y2={y} stroke={colors.iceBorder} strokeDasharray="3 4" />)}
+        <Line x1={4} y1={baseline} x2={width - 4} y2={baseline} stroke={colors.iceBorder} />
+        {trend.map(({ date, completions }, i) => {
+          const x = 4 + i * column;
+          const center = x + column / 2;
+          const height = completions > 0 ? Math.max(3, 76 * completions / peak) : 2;
+          const isActive = i === active;
+          const showEdgeDate = (i === 0 || i === trend.length - 1) && Math.abs(active - i) * column >= 42;
+          return <Fragment key={date}>
+            <Rect x={x + (column - barWidth) / 2} y={baseline - height} width={barWidth} height={height}
+              rx={completions > 0 ? 3 : 1} fill={completions > 0 ? colors.sapphire : '#CBD5E1'} />
+            {completions > 0 && <SvgText x={center} y={baseline - height - 5} textAnchor="middle" fill={colors.ink} fontSize={10} fontFamily="monospace">
+              {completions}
+            </SvgText>}
+            {(isActive || showEdgeDate) && <SvgText x={center} y={115} textAnchor="middle" fill={isActive ? colors.sapphire : colors.muted}
+              fontSize={10} fontFamily="monospace" fontWeight={isActive ? '600' : '400'}>{date.slice(5)}</SvgText>}
+          </Fragment>;
+        })}
+      </Svg>
+    </ScrollView>
   </View>;
 }
 
@@ -77,18 +120,17 @@ export default function AnalyticsScreen() {
   const allSources = [...sourceTotals.values()].reduce((sum, views) => sum + views, 0);
   const allDevices = (data?.devices ?? []).reduce((sum, entry) => sum + entry.count, 0);
   const trend = data?.dailyTrend ?? [];
-  const peak = Math.max(1, ...trend.map((point) => point.completions));
-  const column = 312 / Math.max(1, trend.length);
-  const tiles = data ? [['访问', data.views], ['开始', data.starts], ['提交', data.completions], ['完成率', percent(data.completionRate)], ['平均耗时', `${(data.avgDurationMs / 1000).toFixed(1)} 秒`]] : [];
+  const tiles = data ? [['访问', data.views], ['开始', data.starts], ['提交', data.completions], ['完成率', percent(data.completionRate)], ['平均耗时', formatDuration(data.avgDurationMs)]] : [];
 
   return <StudioScreen title="数据洞察" action={<PillButton label="刷新" onPress={() => setRefresh((value) => value + 1)} />}>
     <Choices value={range} options={[[ '7d', '7 天'], ['30d', '30 天'], ['all', '全部']]} onChange={setRange} />
     <CeramicCard style={ui.card}>
-      <View style={ui.row}><AiOrbAvatar size="sm" state={generating ? 'thinking' : 'idle'} /><Text style={[ui.title, ui.fill]}>AI 助手洞察</Text>
+      <View style={ui.row}><View style={styles.insightBadge}><Sparkles size={17} color={colors.sapphire} /></View>
+        <Text style={[ui.title, ui.fill]}>AI 助手洞察</Text>
         <PillButton label={generating ? '生成中…' : '生成洞察'} tone="primary" disabled={generating} onPress={() => void generate()} /></View>
       {insight && <><Text style={ui.body}>{insight.summary}</Text>
-        <View style={ui.wrap}>{['AI 助手', ...insight.highlights].map((text, i) =>
-          <Text key={i} style={[ui.muted, { backgroundColor: colors.sapphireWash, borderRadius: 10, padding: 7 }]}>{text}</Text>)}</View></>}
+        <View style={ui.wrap}>{insight.highlights.map((text, i) =>
+          <View key={i} style={styles.highlight}><Text style={ui.muted}>{text}</Text></View>)}</View></>}
     </CeramicCard>
     {!data && (error ? <PillButton label="重试" onPress={() => setRefresh((value) => value + 1)} /> : <ActivityIndicator color={colors.sapphire} />)}
     {data && <>
@@ -96,18 +138,12 @@ export default function AnalyticsScreen() {
         <Text style={ui.muted}>{label}</Text><Text style={[ui.title, { fontVariant: ['tabular-nums'] }]}>{value}</Text>
       </CeramicCard>)}</View>
       <CeramicCard style={ui.card}><SectionHeader title="每日提交" />
-        {trend.length ? <Svg width="100%" height={120} viewBox="0 0 320 120" accessibilityLabel={trend.map(({ date, completions }) => `${date} ${completions}`).join('，')}>
-          <Line x1={4} y1={98} x2={316} y2={98} stroke={colors.iceBorder} />
-          {trend.map((point, i) => <Rect key={point.date} x={4 + i * column} y={98 - 86 * point.completions / peak}
-            width={Math.min(20, column * 0.72)} height={86 * point.completions / peak} rx={Math.min(3, column / 3)} fill={colors.sapphire} />)}
-          <SvgText x={4} y={114} fill={colors.muted} fontSize={11}>{trend[0].date.slice(5)}</SvgText>
-          {trend.length > 1 && <SvgText x={316} y={114} textAnchor="end" fill={colors.muted} fontSize={11}>{trend.at(-1)?.date.slice(5)}</SvgText>}
-        </Svg> : <Text style={ui.muted}>暂无提交</Text>}
+        {trend.length ? <DailyTrend trend={trend} /> : <Text style={ui.muted}>暂无提交</Text>}
       </CeramicCard>
       <CeramicCard style={ui.card}><SectionHeader title="步骤转化" />
         {data.stepFunnel.map((step, i) => <Bar key={step.pageId} label={`P${i + 1} · ${step.pageTitle}`}
-          value={step.skippedByLogic ? '逻辑跳过' : step.views || '—'} ratio={step.views / top * 100} />)}
-        <Bar label="提交" value={data.completions} ratio={data.completions / top * 100} />
+          value={step.skippedByLogic ? '逻辑跳过' : step.views || '—'} ratio={step.views / top * 100} showPercent />)}
+        <Bar label="提交" value={data.completions} ratio={data.completions / top * 100} showPercent />
       </CeramicCard>
       {schema.pages.flatMap((page) => page.fields).filter((field) => ['radio', 'checkbox', 'select', 'rating', 'nps'].includes(field.type)).map((field) => {
         const rating = field.type === 'rating' ? summarizeRatingField(field, responses) : null;
@@ -127,3 +163,10 @@ export default function AnalyticsScreen() {
     </>}
   </StudioScreen>;
 }
+
+const styles = StyleSheet.create({
+  insightBadge: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 16,
+    borderCurve: 'continuous', backgroundColor: colors.sapphireWash },
+  highlight: { backgroundColor: colors.sapphireWash, borderRadius: 10, borderCurve: 'continuous', padding: 7 },
+  funnelPercent: { ...ui.body, fontWeight: '600', minWidth: 50, textAlign: 'right' },
+});

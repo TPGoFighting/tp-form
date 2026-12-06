@@ -3,11 +3,11 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
+import { ChevronDown, ChevronLeft } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppModalSheet, CeramicCard, PillButton, StageBackground } from '@/components/UiPrimitives';
+import { AppModalSheet, CeramicCard, PillButton, PressScale, StageBackground } from '@/components/UiPrimitives';
 import { SignaturePad } from '@/components/SignaturePad';
 import { api, ApiError, apiAssetUrl, brandAiCopy } from '@/lib/api';
 import { brandImages } from '@/lib/assets';
@@ -19,7 +19,7 @@ import { hydrateDevMode, resolveApiBase } from '@/stores/devModeStore';
 import { useAiStore } from '@/stores/aiStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { useToastStore } from '@/stores/toastStore';
-import { colors } from '@/theme/tokens';
+import { colors, hairlineWidth } from '@/theme/tokens';
 import { coverSource, Input, report, studioId, Toggle, ui } from '../studio/[id]/_layout';
 
 type Answers = Record<string, unknown>;
@@ -454,6 +454,7 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
   const accent = schema?.theme?.accentColor || colors.sapphire;
   const surface = schema?.theme?.surfaceColor || colors.surface;
   const background = schema?.theme?.backgroundColor || colors.stage;
+  const defaultBackground = [colors.stage, '#F8FAFC'].includes(background.toUpperCase());
   const fontScale = (schema?.theme as { fontScale?: string } | undefined)?.fontScale;
   const sizeOffset = fontScale === 'comfortable' ? 2 : fontScale === 'compact' ? -1 : 0;
   const body = [ui.body, { color: textColor, fontSize: 15 + sizeOffset }];
@@ -473,8 +474,16 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
           multiline={field.type === 'long_text'} autoCapitalize={['email', 'url'].includes(field.type) ? 'none' : 'sentences'} maxLength={field.validation?.maxLength}
           keyboardType={keyboard[field.type as keyof typeof keyboard] ?? 'default'} onChangeText={(text) => write(field, text)} />;
       }
-      case 'select':
-        return <PillButton label={typeof value === 'string' && value ? value : '选择选项'} onPress={() => setPicker(field)} />;
+      case 'select': {
+        const selected = typeof value === 'string' && value.length > 0;
+        const label = pipe(selected ? value : field.placeholder || '选择选项');
+        const labelColor = selected ? textColor : colors.muted;
+        return <PressScale style={[ui.input, ui.dropdown, inputStyle]} accessibilityLabel={`${pipe(field.label)} · ${label}`}
+          accessibilityState={{ expanded: picker?.id === field.id }} onPress={() => setPicker(field)}>
+          <Text numberOfLines={1} style={[body, { flexShrink: 1, color: labelColor, includeFontPadding: false }]}>{label}</Text>
+          <ChevronDown size={17} color={labelColor} />
+        </PressScale>;
+      }
       case 'radio': case 'checkbox': {
         const options = field.options ?? [];
         const checkbox = field.type === 'checkbox';
@@ -587,13 +596,16 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
     .some((field) => field.type === 'consent' && !logic?.hiddenFieldIds.has(field.id)));
   const panel = (children: ReactNode) => <CeramicCard style={[ui.card, { backgroundColor: surface }]}>{children}</CeramicCard>;
 
-  return <StageBackground style={[ui.fill, { backgroundColor: background }]}>
-    <SafeAreaView style={[ui.fill, { backgroundColor: background }]}>
+  return <StageBackground style={ui.fill}>
+    <SafeAreaView style={[ui.fill, { backgroundColor: defaultBackground ? 'transparent' : background }]}>
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" contentContainerStyle={{ width: '100%', maxWidth: isCard ? 520 : 680, alignSelf: 'center', padding: 16, paddingTop: isCard ? 28 : 16, paddingBottom: 48, gap: 14 }}>
         {preview && <View style={ui.row}>
           <PillButton label="返回编辑" icon={<ChevronLeft size={17} color={colors.ink} />} onPress={() => router.canGoBack()
             ? router.back() : router.replace({ pathname: '/studio/[id]', params: { id } })} />
-          <Text style={[ui.muted, { backgroundColor: colors.sapphireWash, borderRadius: 12, padding: 8 }]}>预览模式</Text>
+          <View style={{ minHeight: 32, paddingHorizontal: 10, justifyContent: 'center', backgroundColor: colors.sapphireWash,
+            borderRadius: 999, borderCurve: 'continuous', borderWidth: hairlineWidth, borderColor: colors.iceBorder }}>
+            <Text style={[ui.muted, { includeFontPadding: false }]}>预览模式</Text>
+          </View>
         </View>}
         {loading ? <ActivityIndicator color={accent} /> : locked ? panel(<>
           <Text style={question}>访问密码</Text>
@@ -617,7 +629,7 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
             {panel(<>
               {cover ? <Image source={cover} style={{ height: 120, borderRadius: 14 }} contentFit="cover" />
                 : schema.cover && ['solid', 'gradient'].includes(schema.cover.style) && <View style={{ height: 92, borderRadius: 14, backgroundColor: accent }} />}
-              <Text style={[question, { fontSize: 27 + sizeOffset }]}>{pipe(schema.title)}</Text>
+              <Text style={[question, { fontSize: 27 + sizeOffset, letterSpacing: -0.8 }]}>{pipe(schema.title)}</Text>
               {!!schema.description && <Text style={body}>{pipe(schema.description)}</Text>}
               {schema.settings?.showProgressBar !== false && schema.pages.length > 0 && <>
                 <Text style={body}>{position.page + 1} / {schema.pages.length}{isCard && cardGroups.length ? ` · ${cardIndex + 1} / ${cardGroups.length}` : ''}</Text>
@@ -634,7 +646,7 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
             </View>}
             {shown.map((field) => field.type === 'divider'
               ? <View key={field.id} style={{ height: 1, backgroundColor: colors.iceBorder }} />
-              : <CeramicCard key={field.id} style={[ui.card, { backgroundColor: surface, borderRadius: fieldBorderRadius }, errors[field.id] ? { borderColor: colors.danger } : null]}>
+              : <CeramicCard key={field.id} style={[ui.card, { backgroundColor: surface }, errors[field.id] && { borderColor: colors.danger }]}>
                 <Text style={field.type === 'paragraph' ? body : question}>{pipe(field.label)}
                   {!structure.has(field.type) && required(field) && <Text style={{ color: colors.danger }}> *</Text>}</Text>
                 {!!field.meta?.description && <Text style={body}>{pipe(field.meta.description)}</Text>}

@@ -1088,7 +1088,7 @@ export function AiFormDrawer({
               {antigravityOnline && (
                 <span
                   title="AI 助手在线"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[10px] font-medium text-[#1D4ED8]"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#A7F3D0]/85 bg-[#ECFDF5] px-2 py-0.5 text-[10px] font-medium text-[#059669]"
                 >
                   <span className="size-1.5 rounded-full bg-[#10B981]" />
                   在线

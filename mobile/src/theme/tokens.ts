@@ -22,7 +22,7 @@ export const colors = {
   pausedWash: '#FFFBEB',
   danger: '#DC2626',
   dangerWash: '#FEF2F2',
-  backdrop: 'rgba(18,26,43,0.28)',
+  backdrop: 'rgba(18,26,43,0.42)',
 } as const;
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
@@ -36,14 +36,14 @@ export const motion = {
 
 export const typography = StyleSheet.create({
   body: { color: colors.ink, fontSize: 15 },
-  title: { color: colors.ink, fontSize: 20, fontWeight: '700' },
+  title: { color: colors.ink, fontSize: 20, fontWeight: '700', letterSpacing: -0.6, includeFontPadding: false },
   secondary: { color: colors.secondary, fontSize: 13 },
   numbers: { fontVariant: ['tabular-nums'] },
 });
 
 export const shadows = StyleSheet.create({
   ceramic: { boxShadow: '0px 7px 19px rgba(43,86,151,0.10)' },
-  floating: { boxShadow: '0px 9px 26px rgba(40,77,139,0.18)' },
+  floating: { boxShadow: '0px 9px 26px rgba(15,23,42,0.10)' },
 });
 
 export const targetSize = 44;

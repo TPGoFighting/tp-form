@@ -103,9 +103,9 @@ function FormCard({
   const badgeClass = isPaused
     ? 'border border-[#FCD34D]/80 bg-[#FFFBEB] text-[#B45309]'
     : isPublished
-      ? 'border border-[#93C5FD]/60 bg-[#2563EB]/10 text-[#1D4ED8]'
+      ? 'border border-[#A7F3D0]/85 bg-[#ECFDF5] text-[#059669]'
       : 'border border-[#BFD3EE]/60 bg-[#EEF3FA] text-[#475569]';
-  const dotClass = isPaused ? 'bg-[#D97706]' : isPublished ? 'bg-[#2563EB]' : 'bg-[#64748B]/70';
+  const dotClass = isPaused ? 'bg-[#D97706]' : isPublished ? 'bg-[#10B981]' : 'bg-[#64748B]/70';
 
   const copyLinkItem = (
     <DropdownMenu.Item
@@ -191,7 +191,6 @@ function FormCard({
               <BarChart3 className="size-3.5" />
               查看数据
             </a>
-            <ArrowUpRight className="size-4 text-[#64748B] transition-[color,transform] duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-[#2563EB]" />
           </div>
         </div>
       </SpecularSurface>
@@ -515,8 +514,8 @@ export function WorkspaceDashboard() {
   return (
       <div className="tp-stage-bg min-h-dvh overflow-x-hidden text-[#121A2B]">
         <header className="tp-glass sticky top-0 z-30 border-b">
-          <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between gap-2 px-3 sm:gap-4 sm:px-8">
-            <a href="/" className="flex shrink-0 items-center gap-2 text-sm font-bold tracking-tight text-[#121A2B]">
+          <div className="mx-auto flex h-14 max-w-[1180px] items-center justify-between gap-2 px-3 sm:gap-5 sm:px-8">
+            <a href="/" className="flex w-fit shrink-0 items-center gap-2 whitespace-nowrap text-sm font-bold tracking-tight text-[#121A2B]">
               <img
                 src="/brand/frosted/tp-mark.webp"
                 alt=""
@@ -524,9 +523,9 @@ export function WorkspaceDashboard() {
                 height={28}
                 className="size-7 object-contain drop-shadow-[0_2px_6px_rgba(37,99,235,0.22)]"
               />
-              TP FORM
+              TP Form
             </a>
-            <div className="mx-auto hidden w-full max-w-sm items-center gap-2 rounded-xl border border-[#BFD3EE]/70 bg-white/75 px-3 transition-colors focus-within:border-[#3B82F6] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#3B82F6]/12 sm:flex">
+            <div className="hidden min-w-0 max-w-[22rem] flex-1 items-center gap-2 rounded-xl border border-[#BFD3EE]/70 bg-white/75 px-3 transition-colors focus-within:border-[#3B82F6] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#3B82F6]/12 sm:flex">
               <Search className="size-4 shrink-0 text-[#64748B]" />
               <input
                 type="search"
@@ -537,40 +536,41 @@ export function WorkspaceDashboard() {
                 className="h-9 w-full min-w-0 bg-transparent text-sm text-[#121A2B] placeholder:text-[#64748B] outline-none focus-visible:outline-none"
               />
             </div>
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2">
               <a
                 href="https://github.com/TPGoFighting/tp-form/releases/latest"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="下载 App"
-                className="hidden min-h-9 items-center justify-center gap-1.5 rounded-xl border border-[#BFD3EE]/75 bg-white/75 px-3 text-sm font-medium text-[#334155] transition-colors hover:border-[#3B82F6] hover:bg-[#EFF6FF]/80 hover:text-[#1D4ED8] md:inline-flex"
+                className="hidden min-h-9 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-sm font-medium text-[#475569] transition-colors hover:bg-[#E5EFFB]/75 hover:text-[#1D4ED8] lg:inline-flex"
               >
-                <Smartphone className="size-4 text-[#2563EB]" />
+                <Smartphone className="size-4 shrink-0 text-[#2563EB]" />
                 <span>下载 App</span>
+                <ArrowUpRight className="size-3.5 shrink-0 text-[#64748B]" />
               </a>
               <button
                 type="button"
                 aria-label="模板库"
                 onClick={() => setGalleryOpen(true)}
-                className="flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-medium text-[#475569] transition-colors hover:bg-[#E5EFFB]/75 hover:text-[#121A2B] sm:min-h-9 sm:gap-2 sm:px-3 sm:text-sm"
+                className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium text-[#475569] transition-colors hover:bg-[#E5EFFB]/75 hover:text-[#121A2B] sm:min-h-9 sm:gap-1.5 sm:px-3 sm:text-sm"
               >
-                <LayoutTemplate className="size-4" />
+                <LayoutTemplate className="size-4 shrink-0" />
                 <span className="hidden sm:inline">模板库</span>
               </button>
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => create(() => useWorkspaceStore.getState().createBlankForm())}
-                className="tp-btn-primary flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium disabled:opacity-50 sm:min-h-9 sm:gap-2 sm:px-3.5 sm:text-sm"
+                className="tp-btn-primary flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-2.5 text-xs font-medium disabled:opacity-50 sm:min-h-9 sm:gap-1.5 sm:px-3.5 sm:text-sm"
               >
-                <Plus className="size-4" />
+                <Plus className="size-4 shrink-0" />
                 空白表单
               </button>
               {user && (
                 <DropdownMenu.Root>
                   <DropdownMenu.Trigger
                     aria-label="用户账号菜单"
-                    className="ml-0.5 flex min-h-11 items-center gap-2 rounded-xl border border-[#BFD3EE]/80 bg-white/80 px-1.5 text-left transition-colors hover:border-[#3B82F6] hover:bg-white sm:min-h-9 sm:pr-2.5"
+                    className="ml-0.5 flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-[#BFD3EE]/80 bg-white/80 px-1.5 text-left transition-colors hover:border-[#3B82F6] hover:bg-white sm:min-h-9 sm:pr-2.5"
                   >
                     <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-xs font-semibold text-white">
                       {avatarInitial}
@@ -647,7 +647,7 @@ export function WorkspaceDashboard() {
           </div>
         </header>
 
-        <main className="mx-auto max-w-[1120px] px-4 pt-6 pb-16 sm:px-8 sm:pt-11 lg:pt-14">
+        <main className="mx-auto max-w-[1180px] px-4 pt-6 pb-16 sm:px-8 sm:pt-11 lg:pt-14">
           <div className="mb-5 flex items-center gap-2 rounded-xl border border-[#BFD3EE]/70 bg-white/85 px-3 transition-colors focus-within:border-[#3B82F6] focus-within:bg-white focus-within:ring-4 focus-within:ring-[#3B82F6]/12 sm:hidden">
             <Search className="size-4 shrink-0 text-[#64748B]" />
             <input

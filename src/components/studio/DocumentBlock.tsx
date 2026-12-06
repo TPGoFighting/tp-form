@@ -2,7 +2,7 @@ import { useRef, type KeyboardEvent } from 'react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { ArrowDown, ArrowUp, ChevronDown, Columns2, Copy, GripVertical, MoreHorizontal, Plus, Settings2, Square, Star, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Columns2, Copy, GripVertical, MoreHorizontal, Plus, Settings2, Square, Star, Trash2, X } from 'lucide-react';
 import { fieldRegistry } from '../../core/registry.ts';
 import { useDevMode } from '../../core/stores/devModeStore.ts';
 import { useStudioStore } from '../../core/stores/studioStore.ts';
@@ -50,7 +50,11 @@ function ChoiceOptions({ field }: { field: FormField }) {
     <div className="ml-1 space-y-1">
       {options.map((option, index) => (
         <div key={index} className="group/option flex min-w-0 items-center gap-1 text-[var(--doc-muted)] sm:gap-2">
-          {field.type === 'select' ? <ChevronDown className="size-4 shrink-0" /> : (
+          {field.type === 'select' ? (
+            <span aria-hidden="true" className="w-4 shrink-0 text-right font-mono text-xs tabular-nums text-[var(--doc-muted)]">
+              {index + 1}.
+            </span>
+          ) : (
             <span aria-hidden="true" className={'size-3.5 shrink-0 border border-current ' + (field.type === 'radio' ? 'rounded-full' : 'rounded-[3px]')} />
           )}
           <input ref={(node) => { inputs.current[index] = node; }} aria-label={`选项 ${index + 1}`} placeholder={`选项 ${index + 1}`}
@@ -154,9 +158,9 @@ export function DocumentBlock({ field, pageId, index, total, pageTargets, onInse
         (highlighted ? 'tp-document-highlight z-10 bg-[var(--doc-highlight-bg)] ring-2 ring-[var(--doc-highlight-ring)] ' : '') +
         (isDragging ? 'z-30 opacity-85 shadow-lg ring-1 ring-[#3B82F6]/40 ' : '')}
     >
-      <div className={'flex flex-wrap items-center justify-between gap-y-0.5 sm:gap-1 ' +
-        (selected ? 'opacity-100' : '[@media(hover:hover)]:opacity-0 group-hover/block:opacity-100 group-focus-within/block:opacity-100')}>
-        <div className={'flex items-center ' + (field.width === 'full' ? '@min-[570px]:absolute @min-[570px]:top-2 @min-[570px]:-left-13' : '')}>
+      <div className={'flex flex-wrap items-center justify-between gap-y-0.5 transition-opacity sm:gap-1 [@media(hover:hover)]:pointer-events-none [@media(hover:hover)]:absolute [@media(hover:hover)]:inset-x-1.5 [@media(hover:hover)]:top-1 [@media(hover:hover)]:z-20 ' +
+        (selected ? 'opacity-100 [@media(hover:hover)]:pointer-events-auto' : '[@media(hover:hover)]:opacity-0 group-hover/block:opacity-100 group-hover/block:[@media(hover:hover)]:pointer-events-auto group-focus-within/block:opacity-100 group-focus-within/block:[@media(hover:hover)]:pointer-events-auto')}>
+        <div className={'flex items-center ' + (field.width === 'full' ? '@min-[570px]:absolute @min-[570px]:top-0.5 @min-[570px]:-left-14' : 'rounded-lg bg-white/90 shadow-xs backdrop-blur-sm')}>
           <TpTooltip content="插入">
             <button type="button" aria-label="在下方插入" className={iconButton} onClick={(event) => onInsert(event.currentTarget, index + 1)}>
               <Plus className="size-4" />
@@ -169,7 +173,7 @@ export function DocumentBlock({ field, pageId, index, total, pageTargets, onInse
             </button>
           </TpTooltip>
         </div>
-        <div className="ml-auto flex flex-wrap items-center">
+        <div className="ml-auto flex flex-wrap items-center rounded-lg [@media(hover:hover)]:bg-white/90 [@media(hover:hover)]:px-0.5 [@media(hover:hover)]:shadow-xs [@media(hover:hover)]:backdrop-blur-sm">
           <TpTooltip content="设置">
             <button type="button" aria-label="设置字段" className={iconButton} onClick={() => openInspector(field.id)}><Settings2 className="size-4" /></button>
           </TpTooltip>
@@ -212,12 +216,12 @@ export function DocumentBlock({ field, pageId, index, total, pageTargets, onInse
           className={textInput + ' field-sizing-content resize-none py-2 leading-relaxed'} />
       ) : (
         <>
-          <div className="flex min-w-0 items-center gap-1">
+          <div className="flex min-w-0 items-center gap-0.5">
             {field.type === 'hidden' && <PluginIcon name="EyeOff" className="ml-1 size-4 shrink-0 text-[var(--doc-muted)]" />}
             <input data-field-label aria-label="字段标题" placeholder={plugin?.label ?? '字段标题'} value={field.label}
               onChange={(event) => changeLabel(event.currentTarget, (event.nativeEvent as InputEvent).isComposing)} onKeyDown={onTitleKeyDown}
-              className={labelClass + (field.type === 'heading' ? ' !text-lg' : '')} />
-            {field.required && <span aria-label="必填" className="pr-1 font-semibold text-[var(--doc-required,#2563EB)]">*</span>}
+              className={labelClass.replace('w-full ', '') + ' field-sizing-content max-w-full' + (field.type === 'heading' ? ' !text-lg' : '')} />
+            {field.required && <span aria-label="必填" className="shrink-0 pr-1 font-semibold text-[var(--doc-required,#DC2626)]">*</span>}
           </div>
           {field.meta?.description && <p className="mb-2 px-1 text-xs break-words text-[var(--doc-muted)]">{field.meta.description}</p>}
           {isChoice ? <ChoiceOptions field={field} /> : (

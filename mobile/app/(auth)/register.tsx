@@ -79,7 +79,9 @@ export default function Register() {
               </View>
               <View style={styles.checks}>
                 {checks.map(({ label, met }) => (
-                  <Text key={label} style={[styles.check, met && styles.met]}>{label}</Text>
+                  <View key={label} style={[styles.check, met && styles.met]}>
+                    <Text style={[styles.checkLabel, met && styles.metLabel]}>{label}</Text>
+                  </View>
                 ))}
               </View>
             </View>
@@ -105,11 +107,14 @@ const styles = StyleSheet.create({
   passwordInput: { flex: 1, minHeight: 50, minWidth: 0, paddingHorizontal: 13, ...typography.body },
   eye: { borderWidth: 0, backgroundColor: 'transparent', marginRight: 3 },
   strength: { flexDirection: 'row', gap: 4, paddingVertical: 3 },
-  segment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.iceBorder },
+  segment: { flex: 1, height: 4, borderRadius: 2, backgroundColor: '#D8E0EC' },
   filled: { backgroundColor: colors.sapphire },
-  checks: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
-  check: { ...typography.secondary, ...typography.numbers, backgroundColor: colors.draftWash, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 4 },
-  met: { color: colors.surface, backgroundColor: colors.obsidian },
+  checks: { flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center' },
+  check: { backgroundColor: colors.surface, borderColor: '#CBD5E1', borderWidth: hairlineWidth, borderRadius: 999, borderCurve: 'continuous',
+    paddingHorizontal: 10, paddingVertical: 5, alignItems: 'center', justifyContent: 'center' },
+  checkLabel: { ...typography.secondary, ...typography.numbers, includeFontPadding: false },
+  met: { backgroundColor: colors.obsidian, borderColor: colors.obsidian },
+  metLabel: { color: colors.surface },
   error: { ...typography.secondary, alignSelf: 'flex-start', backgroundColor: colors.dangerWash, color: colors.danger, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 7 },
   cta: { minHeight: 52 },
   link: { alignSelf: 'center', backgroundColor: 'transparent', borderColor: 'transparent' },

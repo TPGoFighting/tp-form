@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { useRouter } from 'expo-router';
 import { ChevronLeft, ChevronRight, Database, Fingerprint, LogOut, MessageSquare, ScanFace, Star, Trash2 } from 'lucide-react-native';
-import { Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Animated, { FadeInDown, FadeOut, useReducedMotion } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AiOrbAvatar } from '@/components/AiOrbAvatar';
-import { AppModalSheet, CeramicCard, IconCircleButton, PillButton, PressScale, StageBackground, StatusBadge } from '@/components/UiPrimitives';
+import { AppModalSheet, AppSwitch, CeramicCard, IconCircleButton, PillButton, PressScale, StageBackground, StatusBadge } from '@/components/UiPrimitives';
 import { api, brandAiCopy } from '@/lib/api';
 import { haptics } from '@/lib/haptics';
 import { useAiStore } from '@/stores/aiStore';
@@ -143,11 +143,11 @@ export default function Settings() {
                 <Text style={typography.title} numberOfLines={1}>{brandAiCopy(user?.name ?? '')}</Text>
                 <Text style={typography.secondary} numberOfLines={1}>{brandAiCopy(user?.email ?? '')}</Text>
               </View>
-              <Text style={styles.role}>{user?.role.toUpperCase()}</Text>
+              <View style={[styles.chip, { alignSelf: 'center' }]}><Text style={styles.role}>{user?.role.toUpperCase()}</Text></View>
             </CeramicCard>
             <CeramicCard style={styles.workspace}>
               <Text style={styles.workspaceName} numberOfLines={1}>{brandAiCopy(user?.workspaceName ?? '工作区')}</Text>
-              <Text style={styles.count}>{forms.length} 表单</Text>
+              <View style={styles.chip}><Text style={styles.count}>{forms.length} 表单</Text></View>
             </CeramicCard>
             <View style={styles.tiles}>
               <CeramicCard style={styles.tile}>
@@ -178,8 +178,7 @@ export default function Settings() {
                 <View style={styles.tileBottom}>
                   <Text style={typography.secondary}>{deviceBiometric ?? '不可用'}</Text>
                   <View style={styles.switchTarget}>
-                    <Switch accessibilityLabel={deviceBiometric ?? '生物识别'} value={biometricEnabled}
-                      trackColor={{ true: colors.sapphire, false: colors.iceBorder }}
+                    <AppSwitch accessibilityLabel={deviceBiometric ?? '生物识别'} value={biometricEnabled}
                       disabled={checkingBiometric || (!deviceBiometric && !biometricEnabled)}
                       onValueChange={(enabled) => void changeBiometric(enabled)} />
                   </View>
@@ -192,7 +191,7 @@ export default function Settings() {
                     <Text style={styles.tileTitle}>回收站</Text>
                   </View>
                   <View style={styles.tileBottom}>
-                    <Text style={styles.count}>{trashForms.length}</Text>
+                    <View style={styles.chip}><Text style={styles.count}>{trashForms.length}</Text></View>
                     <ChevronRight size={18} color={colors.muted} />
                   </View>
                 </PressScale>
@@ -208,7 +207,7 @@ export default function Settings() {
             <View style={styles.devRow}>
               <Text style={styles.devTitle}>开发者模式</Text>
               <View style={styles.switchTarget}>
-                <Switch accessibilityLabel="开发者模式" value={devMode} trackColor={{ true: colors.sapphire, false: colors.iceBorder }}
+                <AppSwitch accessibilityLabel="开发者模式" value={devMode}
                   onValueChange={(enabled) => { setDevMode(enabled); void haptics.selection(); }} />
               </View>
             </View>
@@ -224,7 +223,9 @@ export default function Settings() {
                   <PillButton label="恢复默认" disabled={!customApiUrl && !endpointDraft} onPress={() => { setEndpointError(''); setEndpointDraft(''); setCustomApiUrl(''); }} />
                 </View>
                 <View style={styles.pills}>
-                  {capabilities.map((capability) => <Text key={capability} style={styles.capability}>{capability}</Text>)}
+                  {capabilities.map((capability) => <View key={capability} style={styles.chip}>
+                    <Text style={styles.capability}>{capability}</Text>
+                  </View>)}
                 </View>
               </Animated.View>
             )}
@@ -269,10 +270,12 @@ const styles = StyleSheet.create({
   avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.sapphireWash, alignItems: 'center', justifyContent: 'center' },
   initials: { color: colors.sapphire, fontSize: 17, fontWeight: '800' },
   identity: { flex: 1, minWidth: 0, gap: 3 },
-  role: { color: colors.sapphire, backgroundColor: colors.sapphireWash, borderRadius: 99, paddingHorizontal: 8, paddingVertical: 5, overflow: 'hidden', fontSize: 11, fontWeight: '800' },
+  chip: { backgroundColor: colors.sapphireWash, borderRadius: 999, borderCurve: 'continuous', paddingHorizontal: 10, paddingVertical: 5,
+    alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center' },
+  role: { color: colors.sapphire, fontSize: 11, fontWeight: '800', includeFontPadding: false },
   workspace: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: 13 },
   workspaceName: { ...typography.body, flex: 1, fontWeight: '700' },
-  count: { ...typography.numbers, color: colors.sapphire, backgroundColor: colors.sapphireWash, borderRadius: 99, paddingHorizontal: 8, paddingVertical: 4, overflow: 'hidden', fontSize: 13, fontWeight: '700' },
+  count: { ...typography.numbers, color: colors.sapphire, fontSize: 13, fontWeight: '700', includeFontPadding: false },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   tile: { flexBasis: '47%', flexGrow: 1, padding: 11, minHeight: 106, justifyContent: 'space-between', gap: 3, borderRadius: 18 },
   tileTop: { flexDirection: 'row', alignItems: 'center', minHeight: 32, gap: 6 },
@@ -292,7 +295,7 @@ const styles = StyleSheet.create({
   devCard: { padding: 11, gap: 9, borderRadius: 17, borderColor: colors.iceBorder, borderWidth: hairlineWidth, borderStyle: 'dashed' },
   input: { minHeight: 48, paddingHorizontal: 10, borderRadius: 13, borderWidth: hairlineWidth, borderColor: colors.hairline, backgroundColor: colors.surface, ...typography.body },
   comment: { minHeight: 96, textAlignVertical: 'top', paddingVertical: 10 },
-  capability: { ...typography.secondary, color: colors.sapphire, backgroundColor: colors.sapphireWash, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 99, overflow: 'hidden' },
+  capability: { ...typography.secondary, color: colors.sapphire, includeFontPadding: false },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   stars: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   error: { ...typography.secondary, color: colors.danger },
