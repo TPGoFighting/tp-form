@@ -10,6 +10,7 @@ export type StudioTab = 'build' | 'logic' | 'integrations' | 'data';
 export type ViewportSize = 'desktop' | 'tablet' | 'mobile';
 type ThemeDrawerTab = 'theme' | 'settings';
 type MutationOptions = { mergeKey?: string };
+export type UpdateFieldOptions = MutationOptions & { merge?: boolean };
 
 const HISTORY_LIMIT = 120;
 const MERGE_WINDOW = 700;
@@ -57,7 +58,7 @@ interface StudioStore {
   undo: () => void;
   redo: () => void;
   insertField: (type: FieldType, pageId?: string, index?: number, label?: string) => void;
-  updateField: (fieldId: string, patch: Partial<FormField>, options?: MutationOptions) => void;
+  updateField: (fieldId: string, patch: Partial<FormField>, options?: UpdateFieldOptions) => void;
   deleteField: (fieldId: string) => void;
   duplicateField: (fieldId: string) => void;
   moveField: (pageId: string, fromIdx: number, toIdx: number) => void;
@@ -288,12 +289,20 @@ export const useStudioStore = create<StudioStore>((set, get) => {
       if (!current || !keys.length) return;
       const textOnly = keys.every((key) => key === 'label' || key === 'placeholder'
         || (key === 'options' && current.options?.length === patch.options?.length));
+      const shouldMerge = options?.merge ?? textOnly;
+      const mutationOptions: MutationOptions | undefined = options?.merge === false
+        ? undefined
+        : options?.mergeKey !== undefined
+          ? { mergeKey: options.mergeKey }
+          : shouldMerge
+            ? { mergeKey: `field:${fieldId}:${keys.sort().join(',')}` }
+            : undefined;
       get().mutateForm((form) => ({
         ...form,
         pages: form.pages.map((page) => page.fields.includes(current)
           ? { ...page, fields: page.fields.map((field) => field === current ? { ...field, ...patch, id: field.id } : field) }
           : page),
-      }), options ?? (textOnly ? { mergeKey: `field:${fieldId}:${keys.sort().join(',')}` } : undefined));
+      }), mutationOptions);
     },
     deleteField(fieldId) {
       get().mutateForm((form) => {
@@ -350,7 +359,7 @@ export const useStudioStore = create<StudioStore>((set, get) => {
       const options = [...field.options];
       const [option] = options.splice(fromIdx, 1);
       options.splice(toIdx, 0, option);
-      get().updateField(fieldId, { options }, {});
+      get().updateField(fieldId, { options }, { merge: false });
     },
     addPage(title, afterPageId) {
       const { form } = get();

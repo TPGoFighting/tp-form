@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { AlertCircle, ArrowUpRight, Eye, EyeOff, LoaderCircle, Smartphone } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { useAuthStore } from '../../core/stores/authStore.ts';
 import { EASE_OUT_EXPO, SPRING_SNAPPY } from '../ui/motion.ts';
 
@@ -14,7 +15,14 @@ const MODES: Array<{ id: AuthMode; label: string }> = [
 ];
 
 export function AuthPage() {
-  const { hasAnyUser, loading, login, register } = useAuthStore();
+  const { hasAnyUser, loading, login, register } = useAuthStore(
+    useShallow((s) => ({
+      hasAnyUser: s.hasAnyUser,
+      loading: s.loading,
+      login: s.login,
+      register: s.register,
+    }))
+  );
   const [mode, setMode] = useState<AuthMode>(() => (hasAnyUser ? 'login' : 'register'));
   const [modeTouched, setModeTouched] = useState(false);
   const [email, setEmail] = useState('');

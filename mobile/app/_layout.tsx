@@ -1,29 +1,52 @@
-import { useEffect, type ReactNode } from 'react';
-import { Redirect, Stack } from 'expo-router';
+import { useEffect } from 'react';
+import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { AppState, Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { StageBackground, ToastHost } from '@/components/UiPrimitives';
+import { ToastHost } from '@/components/UiPrimitives';
+import { onApiUnauthorized } from '@/lib/api';
+import { useAiStore } from '@/stores/aiStore';
 import { useAuthStore } from '@/stores/authStore';
-import { hydrateDevMode } from '@/stores/devModeStore';
+import { hydrateDevMode, resolveApiBase, useDevModeStore } from '@/stores/devModeStore';
+import { useEditorStore } from '@/stores/editorStore';
 import { useOtaStore } from '@/stores/otaStore';
 import { useToastStore } from '@/stores/toastStore';
+import { useWorkspaceStore } from '@/stores/workspaceStore';
 import { colors } from '@/theme/tokens';
 
-function StudioSession({ children }: { children: ReactNode }) {
-  const hydrated = useAuthStore((state) => state.hydrated);
-  const user = useAuthStore((state) => state.user);
-
-  if (!hydrated) return <StageBackground />;
-  if (!user) return <Redirect href="/(auth)/welcome" />;
-  return <>{children}</>;
+function resetSessionStores() {
+  useEditorStore.getState().reset();
+  useWorkspaceStore.getState().reset();
+  useAiStore.getState().reset();
 }
 
 export default function RootLayout() {
   useEffect(() => {
+    const unsubUnauthorized = onApiUnauthorized((context) => {
+      useAuthStore.getState().handleUnauthorized(context);
+    });
+    const unsubAuth = useAuthStore.subscribe((state, previous) => {
+      if (state.token !== previous.token || state.endpoint !== previous.endpoint) {
+        resetSessionStores();
+      }
+    });
+    const unsubDevMode = useDevModeStore.subscribe((state, previous) => {
+      if (!state.devMode && useAiStore.getState().customLlm) {
+        useAiStore.getState().setCustomLlm(null);
+      }
+      const endpoint = resolveApiBase(state);
+      if (useDevModeStore.persist?.hasHydrated() && endpoint !== resolveApiBase(previous)) {
+        useAuthStore.getState().switchEndpoint(endpoint);
+      }
+    });
     void hydrateDevMode();
     void useAuthStore.getState().bootstrap();
+    return () => {
+      unsubUnauthorized();
+      unsubAuth();
+      unsubDevMode();
+    };
   }, []);
 
   useEffect(() => {
@@ -51,12 +74,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <StatusBar style="dark" />
-        <Stack
-          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.stage } }}
-          screenLayout={({ route, children }) => route.name.startsWith('studio/')
-            ? <StudioSession>{children}</StudioSession>
-            : <>{children}</>}
-        />
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.stage } }} />
         <ToastHost />
       </SafeAreaProvider>
     </GestureHandlerRootView>

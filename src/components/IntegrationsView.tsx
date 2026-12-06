@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { AnimatePresence, motion } from 'framer-motion';
 import { toast } from 'sonner';
+import { useShallow } from 'zustand/react/shallow';
 import {
   Bell,
   Bot,
@@ -192,7 +193,16 @@ function HeaderRowsEditor({
 
 export function IntegrationsView() {
   const devMode = useDevMode();
-  const { form, mutateForm, cachePrivateKey, privateKeys, insertField, setActiveTab } = useStudioStore();
+  const { form, mutateForm, cachePrivateKey, privateKey, insertField, setActiveTab } = useStudioStore(
+    useShallow((s) => ({
+      form: s.form,
+      mutateForm: s.mutateForm,
+      cachePrivateKey: s.cachePrivateKey,
+      privateKey: s.form ? s.privateKeys[s.form.id] : undefined,
+      insertField: s.insertField,
+      setActiveTab: s.setActiveTab,
+    }))
+  );
   const [deliveries, setDeliveries] = useState<DeliveryLog[]>([]);
   const [outbox, setOutbox] = useState<OutboxEventRecord[]>([]);
   const [logsRefreshing, setLogsRefreshing] = useState(false);
@@ -481,7 +491,7 @@ export function IntegrationsView() {
                   <div className="font-semibold text-[#121A2B]">
                     公钥指纹：<span className="font-mono text-[#2563EB]">{form.security.keyFingerprint}</span>
                   </div>
-                  {privateKeys[form.id] && (
+                  {privateKey && (
                     <button
                       type="button"
                       onClick={() =>
@@ -489,7 +499,7 @@ export function IntegrationsView() {
                           form.id,
                           form.title,
                           form.security.keyFingerprint ?? '',
-                          privateKeys[form.id]
+                          privateKey
                         )
                       }
                       className="tp-btn-primary inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 font-medium sm:min-h-8"

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import gsap from 'gsap';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import {
@@ -16,21 +15,15 @@ import {
   KeyRound,
   Loader2,
   Lock,
-  Monitor,
-  PenTool,
-  Save,
   Search,
   ShieldCheck,
-  Smartphone,
   Sparkles,
-  Tablet,
   Trash2,
 } from 'lucide-react';
 import { useDevMode } from '../core/stores/devModeStore.ts';
 import { useStudioStore } from '../core/stores/studioStore.ts';
 import { formatAiEngineLabel } from '../core/aiConfig.ts';
 import { api } from '../core/api.ts';
-import { fieldRegistry } from '../core/registry.ts';
 import { decryptSubmissionPayload } from '../shared/crypto.ts';
 import type {
   AiSubmissionInsights,
@@ -40,16 +33,25 @@ import type {
   FormField,
   SubmissionRecord,
   SubmissionStatus,
-  UploadedFileRef,
 } from '../shared/schema.ts';
 import {
   summarizeChoiceField,
   summarizeNpsField,
   summarizeRatingField,
 } from '../shared/submissionAnalytics.ts';
-import { StudioSheet } from './studio/StudioSheet.tsx';
+import { SubmissionDetailDrawer } from './analytics/SubmissionDetailDrawer.tsx';
+import {
+  deviceMeta,
+  formatAnswer,
+  formatDate,
+  formatDuration,
+  isSignatureDataUrl,
+  parseFileRefs,
+  paymentLabels,
+  statusMeta,
+} from './analytics/submissionFormat.ts';
 import { SmoothNumber, SpecularSurface } from './ui/FrostedGlass.tsx';
-import { SPRING_SNAPPY } from './ui/motion.ts';
+import { EASE_OUT_EXPO, SPRING_SNAPPY } from './ui/motion.ts';
 
 type DataView = 'summary' | 'responses';
 type AnalyticsRange = '7d' | '30d' | 'all';
@@ -58,24 +60,8 @@ type StatusFilter = 'all' | SubmissionStatus;
 const PAGE_SIZE = 25;
 const STRUCTURE_TYPES = new Set(['heading', 'paragraph', 'divider']);
 
-const dateTime = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'medium', hour12: false });
 const percentFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 });
 const numberFormat = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 2 });
-
-const paymentLabels: Record<SubmissionRecord['paymentStatus'], string> = {
-  none: '无',
-  paid: '已支付',
-  pending: '待支付',
-  failed: '支付失败',
-  demo: '演示支付',
-};
-
-const statusMeta: Record<SubmissionStatus, { label: string; cls: string }> = {
-  new: { label: '新提交', cls: 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]' },
-  pending: { label: '待审核', cls: 'border-[#FCD34D] bg-[#FFFBEB] text-[#B45309]' },
-  approved: { label: '已通过', cls: 'border-[#A7F3D0] bg-[#ECFDF5] text-[#059669]' },
-  rejected: { label: '已拒绝', cls: 'border-[#FECACA] bg-[#FEF2F2] text-[#DC2626]' },
-};
 
 const statusFilterOptions: ReadonlyArray<{ id: StatusFilter; label: string }> = [
   { id: 'all', label: '全部' },
@@ -91,12 +77,6 @@ const rangeOptions: ReadonlyArray<{ id: AnalyticsRange; label: string }> = [
   { id: 'all', label: '全部' },
 ];
 
-const deviceMeta: Record<'mobile' | 'tablet' | 'desktop', { label: string; icon: typeof Smartphone }> = {
-  mobile: { label: '手机', icon: Smartphone },
-  tablet: { label: '平板', icon: Tablet },
-  desktop: { label: '桌面', icon: Monitor },
-};
-
 const sentimentMeta: Record<'positive' | 'neutral' | 'negative', { label: string; cls: string }> = {
   positive: { label: '正向', cls: 'border-[#A7F3D0] bg-[#ECFDF5] text-[#059669]' },
   neutral: { label: '中性', cls: 'border-[#CBD5E1] bg-[#F8FAFC] text-[#475569]' },
@@ -108,76 +88,22 @@ const frostedInputClass =
 const frostedButtonClass =
   'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#BFD3EE]/80 bg-white/85 px-3 text-xs font-medium text-[#121A2B] transition-[border-color,background-color,transform] hover:border-[#3B82F6] hover:bg-[#EFF6FF]/75 active:scale-[0.97] disabled:opacity-40 sm:min-h-9';
 
-function formatDate(value?: string): string {
-  if (!value) return '—';
-  const date = new Date(value);
-  return Number.isFinite(date.getTime()) ? dateTime.format(date) : value;
-}
-
-function formatDuration(ms?: number | null): string {
-  if (ms == null || !Number.isFinite(ms) || ms <= 0) return '—';
-  if (ms < 1000) return '< 1 秒';
-  const totalSec = Math.round(ms / 1000);
-  if (totalSec < 60) return `${totalSec} 秒`;
-  const hours = Math.floor(totalSec / 3600);
-  const mins = Math.floor((totalSec % 3600) / 60);
-  const secs = totalSec % 60;
-  if (hours > 0) return mins > 0 ? `${hours} 小时 ${mins} 分` : `${hours} 小时`;
-  return secs > 0 ? `${mins} 分 ${secs} 秒` : `${mins} 分`;
-}
-
-function formatFileSize(bytes?: number): string {
-  if (bytes == null || !Number.isFinite(bytes) || bytes < 0) return '';
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
-}
-
-function isSignatureDataUrl(value: unknown): value is string {
-  return typeof value === 'string' && value.startsWith('data:image/');
-}
-
-function isFileRef(value: unknown): value is UploadedFileRef {
-  return (
-    value !== null &&
-    typeof value === 'object' &&
-    typeof (value as UploadedFileRef).name === 'string' &&
-    (value as UploadedFileRef).name.length > 0
-  );
-}
-
-function parseFileRefs(value: unknown): UploadedFileRef[] {
-  if (Array.isArray(value)) return value.filter(isFileRef);
-  if (isFileRef(value)) return [value];
-  return [];
-}
-
-function formatAnswer(field: Pick<FormField, 'type'>, value: unknown): string {
-  if (value == null) return '';
-  if (field.type === 'signature' && isSignatureDataUrl(value)) return '[手写签名]';
-  if (field.type === 'file') {
-    const files = parseFileRefs(value);
-    if (files.length > 0) {
-      return files.map((f) => (f.url ? `${f.name} (${f.url})` : f.name)).join('; ');
-    }
-  }
-  const plugin = fieldRegistry.get(field.type);
-  return plugin ? plugin.serializeForExport(value) : String(value);
-}
-
 function sanitizeCsvCell(raw: string): string {
   const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
-function downloadDataUrl(dataUrl: string, filename: string) {
-  const a = document.createElement('a');
-  a.href = dataUrl;
-  a.download = filename;
-  a.click();
-}
-
-function SummaryBar({ label, count, percentage }: { label: string; count: number; percentage: number }) {
+function SummaryBar({
+  label,
+  count,
+  percentage,
+  index = 0,
+}: {
+  label: string;
+  count: number;
+  percentage: number;
+  index?: number;
+}) {
   return (
     <li className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-3 text-xs">
@@ -188,8 +114,11 @@ function SummaryBar({ label, count, percentage }: { label: string; count: number
         </span>
       </div>
       <div aria-hidden="true" className="h-1.5 overflow-hidden rounded-full bg-[#E2ECF9]">
-        <div
+        <motion.div
           className="summary-bar-fill h-full rounded-full bg-gradient-to-r from-[#2563EB] to-[#60A5FA]"
+          initial={{ scaleX: 0 }}
+          animate={{ scaleX: 1 }}
+          transition={{ duration: 0.48, delay: Math.min(index * 0.03, 0.3), ease: EASE_OUT_EXPO }}
           style={{ width: `${percentage}%`, transformOrigin: 'left center' }}
         />
       </div>
@@ -225,11 +154,11 @@ function FieldSummaryCard({ field, rows }: { field: FormField; rows: Array<Recor
         </p>
       )}
       <ul className="mt-4 space-y-3">
-        {rating?.distribution.map(({ star, count, percentage }) => (
-          <SummaryBar key={star} label={`${star} 星`} count={count} percentage={percentage} />
+        {rating?.distribution.map(({ star, count, percentage }, idx) => (
+          <SummaryBar key={star} label={`${star} 星`} count={count} percentage={percentage} index={idx} />
         ))}
-        {choice?.breakdown.map(({ option, count, percentage }) => (
-          <SummaryBar key={option} label={option} count={count} percentage={percentage} />
+        {choice?.breakdown.map(({ option, count, percentage }, idx) => (
+          <SummaryBar key={option} label={option} count={count} percentage={percentage} index={idx} />
         ))}
       </ul>
     </article>
@@ -391,90 +320,6 @@ function TableCellValue({ field, value }: { field: FormField; value: unknown }) 
   return <span className="block max-w-48 truncate">{text || '—'}</span>;
 }
 
-function DetailAnswerValue({
-  field,
-  value,
-  submissionId,
-}: {
-  field: Pick<FormField, 'id' | 'type' | 'label'>;
-  value: unknown;
-  submissionId: string;
-}) {
-  if (field.type === 'signature' && isSignatureDataUrl(value)) {
-    return (
-      <div className="mt-1.5 space-y-2">
-        <div className="inline-block overflow-hidden rounded-xl border border-[#BFD3EE]/80 bg-white p-3 shadow-2xs">
-          <img src={value} alt="手写签名" className="max-h-36 max-w-full object-contain" />
-        </div>
-        <div>
-          <button
-            type="button"
-            onClick={() => downloadDataUrl(value, `signature-${submissionId}-${field.id}.png`)}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-[#BFD3EE]/80 bg-white px-3 text-xs font-medium text-[#121A2B] transition-colors hover:border-[#3B82F6] hover:text-[#1D4ED8] sm:min-h-8"
-          >
-            <PenTool className="size-3 text-[#2563EB]" />
-            下载签名 PNG
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (field.type === 'file') {
-    const files = parseFileRefs(value);
-    if (files.length === 0) return <span className="text-[#94A3B8]">—</span>;
-    return (
-      <div className="mt-1.5 space-y-2">
-        {files.map((file, idx) => {
-          const isImage = typeof file.type === 'string' && file.type.startsWith('image/');
-          const previewSrc = file.url
-            ? `${file.url}${file.url.includes('?') ? '&' : '?'}preview=1`
-            : file.dataUrl;
-          const downloadHref = file.url || file.dataUrl;
-          const sizeText = formatFileSize(file.size);
-          return (
-            <div
-              key={`${file.name}-${idx}`}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#BFD3EE]/75 bg-white/90 p-2.5"
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                {isImage && previewSrc ? (
-                  <img
-                    src={previewSrc}
-                    alt={file.name}
-                    className="size-12 shrink-0 rounded-lg border border-[#DCE7F7] object-cover"
-                  />
-                ) : (
-                  <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-[#DCE7F7] bg-[#F5F9FF] text-[#2563EB]">
-                    <FileText className="size-4" />
-                  </span>
-                )}
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-medium text-[#121A2B]">{file.name}</p>
-                  {sizeText && <p className="font-mono text-[11px] text-[#64748B]">{sizeText}</p>}
-                </div>
-              </div>
-              {downloadHref && (
-                <a
-                  href={downloadHref}
-                  download={file.name}
-                  className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-[#BFD3EE]/80 bg-[#F5F9FF] px-2.5 text-xs font-medium text-[#1D4ED8] transition-colors hover:border-[#3B82F6] hover:bg-[#EFF6FF] sm:min-h-8"
-                >
-                  <Download className="size-3" />
-                  下载附件
-                </a>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    );
-  }
-
-  const text = formatAnswer(field, value);
-  return <span className="break-words whitespace-pre-wrap">{text || '—'}</span>;
-}
-
 type ConfirmDialogState =
   | { type: 'single'; id: string; label: string }
   | { type: 'bulk'; ids: string[] }
@@ -487,7 +332,6 @@ export function DataAnalyticsView() {
   const formId = form?.id;
   const privateKey = useStudioStore((state) => (formId ? state.privateKeys[formId] : undefined));
   const cachePrivateKey = useStudioStore((state) => state.cachePrivateKey);
-  const analyticsRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const rowTriggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -512,9 +356,6 @@ export function DataAnalyticsView() {
   const [hiddenColumnIds, setHiddenColumnIds] = useState<Set<string>>(() => new Set());
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [draftStatus, setDraftStatus] = useState<SubmissionStatus>('new');
-  const [draftNotes, setDraftNotes] = useState('');
-  const [savingReview, setSavingReview] = useState(false);
 
   const [confirmState, setConfirmState] = useState<ConfirmDialogState>(null);
   const [actionBusy, setActionBusy] = useState(false);
@@ -667,12 +508,6 @@ export function DataAnalyticsView() {
 
   const selectedEntry = tableEntries.find(({ sub }) => sub.id === selectedId) ?? null;
 
-  useEffect(() => {
-    if (!selectedEntry) return;
-    setDraftStatus(selectedEntry.sub.status ?? 'new');
-    setDraftNotes(selectedEntry.sub.notes ?? '');
-  }, [selectedEntry?.sub.id, selectedEntry?.sub.status, selectedEntry?.sub.notes]);
-
   const encryptedCount = useMemo(
     () => allLoadedSubs.filter((s) => s.isEncrypted).length,
     [allLoadedSubs]
@@ -681,49 +516,6 @@ export function DataAnalyticsView() {
     () => allLoadedSubs.filter((s) => s.isEncrypted && !decryptedMap[s.id]).length,
     [allLoadedSubs, decryptedMap]
   );
-
-  useEffect(() => {
-    const container = analyticsRef.current;
-    if (!container || view !== 'summary' || summaryLoading) return;
-
-    const mm = gsap.matchMedia();
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const ctx = gsap.context(() => {
-        const funnelBars = container.querySelectorAll('.funnel-bar');
-        if (funnelBars.length > 0) {
-          gsap.fromTo(
-            funnelBars,
-            { scaleX: 0 },
-            {
-              scaleX: 1,
-              transformOrigin: 'left center',
-              stagger: 0.06,
-              duration: 0.52,
-              ease: 'expo.out',
-              clearProps: 'transform',
-            }
-          );
-        }
-        const summaryBars = container.querySelectorAll('.summary-bar-fill');
-        if (summaryBars.length > 0) {
-          gsap.fromTo(
-            summaryBars,
-            { scaleX: 0 },
-            {
-              scaleX: 1,
-              transformOrigin: 'left center',
-              stagger: 0.03,
-              duration: 0.48,
-              ease: 'expo.out',
-              clearProps: 'transform',
-            }
-          );
-        }
-      }, container);
-      return () => ctx.revert();
-    });
-    return () => mm.revert();
-  }, [analytics, view, summarySubs.length, summaryLoading]);
 
   const answerableFields = useMemo(
     () => (form ? form.pages.flatMap((p) => p.fields).filter((f) => !STRUCTURE_TYPES.has(f.type)) : []),
@@ -890,25 +682,12 @@ export function DataAnalyticsView() {
     }
   };
 
-  const handleSaveReview = async () => {
-    if (!selectedEntry || savingReview) return;
-    setSavingReview(true);
-    try {
-      const updated = await api.updateSubmission(form.id, selectedEntry.sub.id, {
-        status: draftStatus,
-        notes: draftNotes,
-      });
-      setPagedItems((prev) =>
-        prev.map((item) =>
-          item.id === updated.id ? { ...item, status: updated.status, notes: updated.notes } : item
-        )
-      );
-      toast.success('审核状态与备注已保存');
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : '保存审核失败');
-    } finally {
-      setSavingReview(false);
-    }
+  const handleReviewSaved = (updated: Pick<SubmissionRecord, 'id' | 'status' | 'notes'>) => {
+    setPagedItems((prev) =>
+      prev.map((item) =>
+        item.id === updated.id ? { ...item, status: updated.status, notes: updated.notes } : item
+      )
+    );
   };
 
   const handleDsarExport = async () => {
@@ -994,11 +773,6 @@ export function DataAnalyticsView() {
     rowTriggerRef.current = row.querySelector('button[aria-haspopup="dialog"]');
     setSelectedId(id);
   };
-
-  const reviewDirty =
-    selectedEntry !== null &&
-    (draftStatus !== (selectedEntry.sub.status ?? 'new') ||
-      draftNotes !== (selectedEntry.sub.notes ?? ''));
 
   return (
     <div className="tp-stage-bg min-w-0 flex-1 overflow-y-auto p-4 pb-24 sm:p-6 md:p-8">
@@ -1110,7 +884,7 @@ export function DataAnalyticsView() {
 
         {/* SUMMARY VIEW */}
         {view === 'summary' && (
-          <div ref={analyticsRef} className="space-y-5">
+          <div className="space-y-5">
             {/* AI Insights Card */}
             {aiInsights && (
               <SpecularSurface className="tp-ceramic-card rounded-2xl border border-[#93C5FD]/85 bg-gradient-to-br from-white/95 via-[#F5F9FF]/95 to-[#EFF6FF]/90 p-5">
@@ -1277,12 +1051,15 @@ export function DataAnalyticsView() {
                                 </span>
                               </div>
                               <div className="h-2 overflow-hidden rounded-full bg-[#E2ECF9]">
-                                <div
+                                <motion.div
                                   className={`funnel-bar h-full rounded-full ${
                                     step.skippedByLogic
                                       ? 'bg-gradient-to-r from-[#64748B]/70 to-[#93C5FD]'
                                       : 'bg-gradient-to-r from-[#2563EB] to-[#60A5FA]'
                                   }`}
+                                  initial={{ scaleX: 0 }}
+                                  animate={{ scaleX: 1 }}
+                                  transition={{ duration: 0.52, delay: i * 0.06, ease: EASE_OUT_EXPO }}
                                   style={{ width: `${pct}%`, transformOrigin: 'left center' }}
                                 />
                               </div>
@@ -1329,8 +1106,11 @@ export function DataAnalyticsView() {
                                 </span>
                               </div>
                               <div className="h-1.5 overflow-hidden rounded-full bg-[#E2ECF9]">
-                                <div
+                                <motion.div
                                   className="funnel-bar h-full rounded-full bg-gradient-to-r from-[#2563EB] to-[#60A5FA]"
+                                  initial={{ scaleX: 0 }}
+                                  animate={{ scaleX: 1 }}
+                                  transition={{ duration: 0.52, delay: Math.min(idx * 0.06, 0.42), ease: EASE_OUT_EXPO }}
                                   style={{ width: `${pct}%`, transformOrigin: 'left center' }}
                                 />
                               </div>
@@ -1347,7 +1127,7 @@ export function DataAnalyticsView() {
                       <div className="mb-3 text-xs font-semibold text-[#121A2B]">来源</div>
                       {analytics.sources && analytics.sources.length > 0 ? (
                         <ul className="space-y-2.5 text-xs">
-                          {analytics.sources.slice(0, 6).map((src) => {
+                          {analytics.sources.slice(0, 6).map((src, idx) => {
                             const max = Math.max(1, ...analytics.sources!.map((s) => Math.max(s.views, s.completions)));
                             const pct = Math.round((Math.max(src.views, src.completions) / max) * 100);
                             const label = src.source === 'direct' ? '直接访问' : src.source;
@@ -1360,8 +1140,11 @@ export function DataAnalyticsView() {
                                   </span>
                                 </div>
                                 <div className="h-1.5 overflow-hidden rounded-full bg-[#E2ECF9]">
-                                  <div
+                                  <motion.div
                                     className="summary-bar-fill h-full rounded-full bg-[#2563EB]"
+                                    initial={{ scaleX: 0 }}
+                                    animate={{ scaleX: 1 }}
+                                    transition={{ duration: 0.48, delay: idx * 0.03, ease: EASE_OUT_EXPO }}
                                     style={{ width: `${pct}%`, transformOrigin: 'left center' }}
                                   />
                                 </div>
@@ -1378,7 +1161,7 @@ export function DataAnalyticsView() {
                       <div className="mb-3 text-xs font-semibold text-[#121A2B]">设备分布</div>
                       {totalDevices > 0 && analytics.devices ? (
                         <ul className="space-y-3 text-xs">
-                          {analytics.devices.map((item) => {
+                          {analytics.devices.map((item, idx) => {
                             const dm = deviceMeta[item.device] ?? deviceMeta.desktop;
                             const Icon = dm.icon;
                             const pct = totalDevices ? (item.count / totalDevices) * 100 : 0;
@@ -1394,8 +1177,11 @@ export function DataAnalyticsView() {
                                   </span>
                                 </div>
                                 <div className="h-1.5 overflow-hidden rounded-full bg-[#E2ECF9]">
-                                  <div
+                                  <motion.div
                                     className="summary-bar-fill h-full rounded-full bg-gradient-to-r from-[#2563EB] to-[#60A5FA]"
+                                    initial={{ scaleX: 0 }}
+                                    animate={{ scaleX: 1 }}
+                                    transition={{ duration: 0.48, delay: idx * 0.03, ease: EASE_OUT_EXPO }}
                                     style={{ width: `${pct}%`, transformOrigin: 'left center' }}
                                   />
                                 </div>
@@ -1832,10 +1618,13 @@ export function DataAnalyticsView() {
         )}
 
         {/* Submission Detail Drawer */}
-        <StudioSheet
-          open={Boolean(selectedEntry)}
-          title="答卷详情"
-          closeLabel="关闭答卷详情"
+        <SubmissionDetailDrawer
+          formId={form.id}
+          entry={selectedEntry}
+          answerableFields={answerableFields}
+          archivedFields={mergedArchivedFields}
+          devMode={devMode}
+          actionBusy={actionBusy}
           onClose={() => setSelectedId(null)}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -1843,178 +1632,9 @@ export function DataAnalyticsView() {
             if (trigger?.isConnected) trigger.focus();
             else searchRef.current?.focus();
           }}
-        >
-          {selectedEntry && (
-            <>
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-2xl border border-[#BFD3EE]/70 bg-[#F5F9FF]/90 p-4">
-                {[
-                  ...(devMode ? ([['提交 ID', selectedEntry.sub.id]] as const) : []),
-                  ['回执码', selectedEntry.sub.receiptCode || '—'],
-                  ['提交时间', formatDate(selectedEntry.sub.createdAt)],
-                  ['耗时', formatDuration(selectedEntry.sub.meta.durationMs)],
-                  ...(devMode || selectedEntry.sub.paymentStatus !== 'none'
-                    ? ([['支付状态', paymentLabels[selectedEntry.sub.paymentStatus] ?? selectedEntry.sub.paymentStatus]] as const)
-                    : []),
-                  ...(devMode
-                    ? ([
-                        ['同意政策版本', selectedEntry.sub.meta.policyVersion ?? '—'],
-                        ['同意时间', formatDate(selectedEntry.sub.meta.consentTimestamp)],
-                      ] as const)
-                    : []),
-                  ['来源 / 设备', [selectedEntry.sub.meta.utmSource || '直接', selectedEntry.sub.meta.deviceType ? deviceMeta[selectedEntry.sub.meta.deviceType]?.label : ''].filter(Boolean).join(' · ')],
-                ].map(([label, value]) => (
-                  <div key={label} className="min-w-0">
-                    <dt className="text-[11px] text-[#64748B]">{label}</dt>
-                    <dd className="mt-0.5 break-all font-mono text-xs font-medium tabular-nums text-[#121A2B]">
-                      {value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-
-              {/* Inline Review Status & Notes */}
-              <div className="mt-4 space-y-2.5 rounded-2xl border border-[#BFD3EE]/75 bg-white/85 p-3.5 text-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-[#121A2B]">审核状态</span>
-                  <div className="flex flex-wrap gap-1">
-                    {(['new', 'pending', 'approved', 'rejected'] as const).map((st) => {
-                      const sm = statusMeta[st];
-                      const active = draftStatus === st;
-                      return (
-                        <button
-                          key={st}
-                          type="button"
-                          onClick={() => setDraftStatus(st)}
-                          className={`min-h-9 rounded-full border px-2.5 text-[11px] font-medium transition-colors sm:min-h-6 ${
-                            active
-                              ? `${sm.cls} ring-1 ring-current`
-                              : 'border-[#BFD3EE]/70 bg-white text-[#64748B] hover:text-[#121A2B]'
-                          }`}
-                        >
-                          {sm.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-                <textarea
-                  rows={2}
-                  maxLength={2000}
-                  value={draftNotes}
-                  onChange={(e) => setDraftNotes(e.target.value)}
-                  placeholder="备注…"
-                  className="w-full resize-none rounded-xl border border-[#BFD3EE]/80 bg-white px-3 py-2 text-xs text-[#121A2B] placeholder:text-[#94A3B8] outline-none focus:border-[#3B82F6]"
-                />
-                <div className="flex justify-end">
-                  <button
-                    type="button"
-                    disabled={!reviewDirty || savingReview}
-                    onClick={() => void handleSaveReview()}
-                    className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-medium sm:min-h-8 ${
-                      reviewDirty ? 'tp-btn-ice' : 'cursor-default bg-[#EBF2FC] text-[#64748B]'
-                    } disabled:opacity-55`}
-                  >
-                    <Save className="size-3" />
-                    {savingReview ? '保存中…' : reviewDirty ? '保存审核' : '已保存'}
-                  </button>
-                </div>
-              </div>
-
-              {!selectedEntry.data && (
-                <div
-                  role="status"
-                  className={`mt-4 flex items-center gap-2 rounded-xl border px-3 py-2.5 text-xs ${
-                    selectedEntry.decryptFailed
-                      ? 'border-[#FECACA] bg-[#FEF2F2] font-medium text-[#DC2626]'
-                      : 'border-[#BFD3EE]/70 bg-[#F5F9FF] text-[#475569]'
-                  }`}
-                >
-                  {selectedEntry.decryptFailed ? (
-                    <>
-                      <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
-                      私钥不匹配
-                    </>
-                  ) : (
-                    <>
-                      <Lock aria-hidden="true" className="size-4 shrink-0 text-[#2563EB]" />
-                      已加密，需导入私钥
-                    </>
-                  )}
-                </div>
-              )}
-
-              <dl className="mt-3 divide-y divide-[#BFD3EE]/55">
-                {answerableFields.map((f) => (
-                  <div key={f.id} className="min-w-0 py-3">
-                    <dt className="flex flex-wrap items-baseline gap-x-2 text-xs font-medium text-[#475569]">
-                      <span className="min-w-0 break-words">{f.label}</span>
-                      {f.type === 'hidden' && (
-                        <span className="rounded-md border border-[#BFD3EE]/80 bg-[#EFF6FF]/70 px-1.5 py-0.5 text-[10px] text-[#2563EB]">
-                          隐藏字段
-                        </span>
-                      )}
-                    </dt>
-                    <dd className="mt-1 text-sm text-[#121A2B]">
-                      {selectedEntry.data ? (
-                        <DetailAnswerValue
-                          field={f}
-                          value={selectedEntry.data[f.id]}
-                          submissionId={selectedEntry.sub.id}
-                        />
-                      ) : (
-                        <span className="text-[#94A3B8]">—</span>
-                      )}
-                    </dd>
-                  </div>
-                ))}
-
-                {mergedArchivedFields.map((ref) => {
-                  const val = selectedEntry.data?.[ref.id];
-                  if (val === undefined && selectedEntry.data) return null;
-                  return (
-                    <div key={`arch-${ref.id}`} className="min-w-0 py-3">
-                      <dt className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-[#64748B]">
-                        <span className="min-w-0 break-words">{ref.label}</span>
-                        <span className="rounded-full border border-[#CBD5E1] bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-medium text-[#475569]">
-                          已删字段
-                        </span>
-                      </dt>
-                      <dd className="mt-1 text-sm text-[#334155]">
-                        {selectedEntry.data ? (
-                          <DetailAnswerValue
-                            field={ref}
-                            value={val}
-                            submissionId={selectedEntry.sub.id}
-                          />
-                        ) : (
-                          <span className="text-[#94A3B8]">—</span>
-                        )}
-                      </dd>
-                    </div>
-                  );
-                })}
-              </dl>
-
-              <div className="mt-4 border-t border-[#BFD3EE]/60 pt-4">
-                <button
-                  type="button"
-                  disabled={actionBusy}
-                  onClick={() =>
-                    setConfirmState({
-                      type: 'single',
-                      id: selectedEntry.sub.id,
-                      label: selectedEntry.sub.receiptCode || selectedEntry.sub.id,
-                    })
-                  }
-                  className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-[#FCA5A5]/80 bg-white px-3 text-xs font-medium text-[#DC2626] transition-[border-color,background-color,transform] hover:border-[#DC2626] hover:bg-[#FEF2F2] active:scale-[0.97] disabled:opacity-40 sm:min-h-9"
-                >
-                  <Trash2 aria-hidden="true" className="size-4" />
-                  删除答卷
-                </button>
-              </div>
-            </>
-          )}
-        </StudioSheet>
+          onReviewSaved={handleReviewSaved}
+          onRequestDelete={(id, label) => setConfirmState({ type: 'single', id, label })}
+        />
 
         {/* Mandatory Radix Confirmation Dialog (single / bulk / DSAR hard delete) */}
         <Dialog.Root

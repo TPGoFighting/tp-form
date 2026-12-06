@@ -27,6 +27,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useShallow } from 'zustand/react/shallow';
 import { api } from '../../core/api.ts';
 import { navigate, publicFormPath, studioPath } from '../../core/router.ts';
 import { useAuthStore } from '../../core/stores/authStore.ts';
@@ -390,7 +391,20 @@ export function WorkspaceDashboard() {
     statusFilter,
     setSearchQuery,
     setStatusFilter,
-  } = useWorkspaceStore();
+  } = useWorkspaceStore(
+    useShallow((s) => ({
+      forms: s.forms,
+      trashForms: s.trashForms,
+      loading: s.loading,
+      trashLoading: s.trashLoading,
+      fetchForms: s.fetchForms,
+      fetchTrash: s.fetchTrash,
+      searchQuery: s.searchQuery,
+      statusFilter: s.statusFilter,
+      setSearchQuery: s.setSearchQuery,
+      setStatusFilter: s.setStatusFilter,
+    }))
+  );
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const devMode = useDevModeStore((s) => s.devMode);

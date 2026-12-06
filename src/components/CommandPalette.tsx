@@ -23,6 +23,7 @@ import { navigate, studioPath } from '../core/router.ts';
 import { useStudioStore, type StudioTab } from '../core/stores/studioStore.ts';
 import { useWorkspaceStore } from '../core/stores/workspaceStore.ts';
 import { toast } from 'sonner';
+import { useShallow } from 'zustand/react/shallow';
 import { fieldCommands } from './studio/SlashCommandMenu.tsx';
 import { PluginIcon } from './PluginIcon.tsx';
 import { SPRING_SNAPPY } from './ui/motion.ts';
@@ -47,7 +48,19 @@ export function CommandPalette({
   onOpenPublish: () => void;
   onToggleAi: () => void;
 }) {
-  const { form, activeTab, past, future, insertField, setActiveTab, undo, redo, flushAutoSave } = useStudioStore();
+  const { form, activeTab, canUndo, canRedo, insertField, setActiveTab, undo, redo, flushAutoSave } = useStudioStore(
+    useShallow((s) => ({
+      form: s.form,
+      activeTab: s.activeTab,
+      canUndo: s.past.length > 0,
+      canRedo: s.future.length > 0,
+      insertField: s.insertField,
+      setActiveTab: s.setActiveTab,
+      undo: s.undo,
+      redo: s.redo,
+      flushAutoSave: s.flushAutoSave,
+    }))
+  );
   const forms = useWorkspaceStore((state) => state.forms);
   const createBlankForm = useWorkspaceStore((state) => state.createBlankForm);
 
@@ -222,7 +235,7 @@ export function CommandPalette({
                       <Command.Item
                         value="action-undo-撤销"
                         keywords={['撤销', 'undo']}
-                        disabled={past.length === 0}
+                        disabled={!canUndo}
                         onSelect={() => {
                           undo();
                           close();
@@ -239,7 +252,7 @@ export function CommandPalette({
                       <Command.Item
                         value="action-redo-重做"
                         keywords={['重做', 'redo']}
-                        disabled={future.length === 0}
+                        disabled={!canRedo}
                         onSelect={() => {
                           redo();
                           close();

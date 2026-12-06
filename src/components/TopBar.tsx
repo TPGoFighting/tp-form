@@ -21,6 +21,7 @@ import {
   Webhook,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useShallow } from 'zustand/react/shallow';
 import { api } from '../core/api.ts';
 import type { FormVersionSnapshot } from '../shared/schema.ts';
 import { navigate, studioPath } from '../core/router.ts';
@@ -69,8 +70,8 @@ export function TopBar({
     saveStatus,
     saveConflict,
     saveError,
-    past,
-    future,
+    canUndo,
+    canRedo,
     aiOpen,
     mutateForm,
     undo,
@@ -83,7 +84,29 @@ export function TopBar({
     reloadFromServer,
     forceOverwriteServer,
     rollbackToVersion,
-  } = useStudioStore();
+  } = useStudioStore(
+    useShallow((s) => ({
+      form: s.form,
+      activeTab: s.activeTab,
+      saveStatus: s.saveStatus,
+      saveConflict: s.saveConflict,
+      saveError: s.saveError,
+      canUndo: s.past.length > 0,
+      canRedo: s.future.length > 0,
+      aiOpen: s.aiOpen,
+      mutateForm: s.mutateForm,
+      undo: s.undo,
+      redo: s.redo,
+      setActiveTab: s.setActiveTab,
+      setAiOpen: s.setAiOpen,
+      setThemeDrawerOpen: s.setThemeDrawerOpen,
+      flushAutoSave: s.flushAutoSave,
+      resetForm: s.resetForm,
+      reloadFromServer: s.reloadFromServer,
+      forceOverwriteServer: s.forceOverwriteServer,
+      rollbackToVersion: s.rollbackToVersion,
+    }))
+  );
   const devMode = useDevMode();
   const forms = useWorkspaceStore((state) => state.forms);
   const [dialog, setDialog] = useState<StudioDialog | null>(null);
@@ -257,12 +280,12 @@ export function TopBar({
         {/* History group */}
         <div className="flex shrink-0 items-center">
           <TpTooltip content="撤销">
-            <button type="button" className={control} aria-label="撤销" disabled={!past.length} onClick={undo}>
+            <button type="button" className={control} aria-label="撤销" disabled={!canUndo} onClick={undo}>
               <Undo2 className="size-4" />
             </button>
           </TpTooltip>
           <TpTooltip content="重做">
-            <button type="button" className={control} aria-label="重做" disabled={!future.length} onClick={redo}>
+            <button type="button" className={control} aria-label="重做" disabled={!canRedo} onClick={redo}>
               <Redo2 className="size-4" />
             </button>
           </TpTooltip>

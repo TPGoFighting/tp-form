@@ -25,13 +25,13 @@ function ChoiceOptions({ field }: { field: FormField }) {
   function add(index: number) {
     const next = [...options];
     next.splice(index, 0, '');
-    updateField(field.id, { options: next }, {});
+    updateField(field.id, { options: next }, { merge: false });
     focus(index);
   }
 
   function remove(index: number) {
     if (options.length <= 1) return;
-    updateField(field.id, { options: options.filter((_, position) => position !== index) }, {});
+    updateField(field.id, { options: options.filter((_, position) => position !== index) }, { merge: false });
     focus(Math.max(0, index - 1));
   }
 

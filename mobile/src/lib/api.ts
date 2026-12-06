@@ -409,7 +409,8 @@ export const api = {
     ),
   listSubmissionsPaged: (
     id: string,
-    query?: { page?: number; pageSize?: number; q?: string; status?: string; from?: string; to?: string }
+    query?: { page?: number; pageSize?: number; q?: string; status?: string; from?: string; to?: string },
+    options?: { signal?: AbortSignal; context?: ApiContext }
   ) => {
     const params = new URLSearchParams({ paged: '1' });
     if (query?.page) params.set('page', String(query.page));
@@ -419,8 +420,30 @@ export const api = {
     if (query?.from) params.set('from', query.from);
     if (query?.to) params.set('to', query.to);
     return request<PaginatedSubmissionsResponse>(
-      `/api/forms/${encodeURIComponent(id)}/submissions?${params.toString()}`
+      `/api/forms/${encodeURIComponent(id)}/submissions?${params.toString()}`,
+      options?.signal ? { signal: options.signal } : undefined,
+      options?.context ? { context: options.context } : undefined
     );
+  },
+  listAllSubmissions: async (
+    id: string,
+    query?: { q?: string; status?: string; from?: string; to?: string },
+    options?: { signal?: AbortSignal; context?: ApiContext }
+  ): Promise<{ items: SubmissionRecord[]; archivedFields: PaginatedSubmissionsResponse['archivedFields'] }> => {
+    const pageSize = 200;
+    const context = options?.context ?? await getApiContext();
+    const requestOptions = { signal: options?.signal, context };
+    const first = await api.listSubmissionsPaged(id, { ...query, pageSize }, requestOptions);
+    const results = [...first.items];
+    for (let page = 2; !options?.signal?.aborted && results.length < first.total; page++) {
+      const next = await api.listSubmissionsPaged(id, { ...query, page, pageSize }, requestOptions);
+      if (!next.items.length) break;
+      results.push(...next.items);
+    }
+    return {
+      items: [...new Map(results.map((row) => [row.id, row])).values()],
+      archivedFields: first.archivedFields,
+    };
   },
   updateSubmission: (formId: string, subId: string, patch: { status?: SubmissionStatus; notes?: string; data?: Record<string, unknown> }) =>
     request<SubmissionRecord>(

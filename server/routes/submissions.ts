@@ -54,8 +54,11 @@ function safePatternMatches(pattern: string, value: string): boolean {
   // Limit backtracking before compiling administrator-provided patterns.
   const syntax = pattern.replace(/\\(?:[^1-9k]|$)|\[(?:\\.|[^\\\]])*\]/g, '_').replace(/\(\?(?::|[=!]|<[=!])/g, '(');
   const variableRepeats = syntax.match(/[*+?]|\{\d+,\d*\}/g)?.length ?? 0;
-  if (/\\(?:[1-9]|k<)|\)(?:[+*]|\{)/.test(syntax) || variableRepeats > 2 ||
-    (variableRepeats > 1 && value.length > 256 && (!syntax.startsWith('^') || syntax.includes('|')))) return false;
+  const anchoredSimple = syntax.startsWith('^') && !syntax.includes('|');
+  const maxLen = variableRepeats > 3 ? (anchoredSimple ? 128 : 48)
+    : variableRepeats > 2 ? (anchoredSimple ? 256 : 128)
+    : variableRepeats > 1 && !anchoredSimple ? 256 : 4096;
+  if (/\\(?:[1-9]|k<)|\)(?:[+*]|\{)/.test(syntax) || variableRepeats > 4 || value.length > maxLen) return false;
   try {
     return new RegExp(pattern).test(value);
   } catch {

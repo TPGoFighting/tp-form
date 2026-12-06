@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
-import gsap from 'gsap';
+import { useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, Plus, Trash2, X } from 'lucide-react';
 import { useDevMode } from '../core/stores/devModeStore.ts';
@@ -116,7 +115,6 @@ export function LogicView() {
   const devMode = useDevMode();
   const form = useStudioStore((state) => state.form);
   const mutateForm = useStudioStore((state) => state.mutateForm);
-  const flowGraphRef = useRef<HTMLDivElement>(null);
 
   const allFields = useMemo(
     () => form?.pages.flatMap((p) => p.fields.filter((f) => f.type !== 'heading')) ?? [],
@@ -164,52 +162,6 @@ export function LogicView() {
     }
     return edges;
   }, [form]);
-
-  useEffect(() => {
-    const container = flowGraphRef.current;
-    if (!container) return;
-
-    const mm = gsap.matchMedia();
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const ctx = gsap.context(() => {
-        const nodes = container.querySelectorAll('.flow-node');
-        if (nodes.length > 0) {
-          gsap.fromTo(
-            nodes,
-            { opacity: 0, y: 10 },
-            {
-              opacity: 1,
-              y: 0,
-              stagger: 0.06,
-              duration: 0.4,
-              ease: 'power3.out',
-              clearProps: 'transform,opacity',
-            }
-          );
-        }
-
-        const edges = container.querySelectorAll('.flow-edge');
-        if (edges.length > 0) {
-          gsap.fromTo(
-            edges,
-            { opacity: 0 },
-            {
-              opacity: 1,
-              stagger: 0.05,
-              duration: 0.35,
-              delay: 0.12,
-              ease: 'power2.out',
-              clearProps: 'opacity',
-            }
-          );
-        }
-      }, container);
-
-      return () => ctx.revert();
-    });
-
-    return () => mm.revert();
-  }, [form?.id]);
 
   if (!form) return null;
 
@@ -647,11 +599,9 @@ export function LogicView() {
           </span>
         </div>
 
-        <div
-          ref={flowGraphRef}
-          className="studio-grid flex-1 overflow-auto rounded-2xl border border-[#BFD3EE]/80 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]"
-        >
+        <div className="studio-grid flex-1 overflow-auto rounded-2xl border border-[#BFD3EE]/80 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]">
           <svg
+            key={form.id}
             viewBox={`0 0 ${svgWidth} 240`}
             width={svgWidth}
             height={240}
@@ -677,9 +627,12 @@ export function LogicView() {
               const x2 = 24 + (idx + 1) * (nodeWidth + gapX);
               const y = 110 + nodeHeight / 2;
               return (
-                <line
+                <motion.line
                   key={`seq_${p.id}`}
                   className="flow-edge"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.35, delay: 0.12 + idx * 0.05, ease: 'easeOut' }}
                   x1={x1}
                   y1={y}
                   x2={x2 - 4}
@@ -697,10 +650,14 @@ export function LogicView() {
               const yStart = 110;
               const arcHeight = 45 + i * 22;
               const midX = (x1 + x2) / 2;
+              const seqCount = Math.max(0, form.pages.length - 1);
               return (
                 <g key={`jmp_${i}`}>
-                  <path
+                  <motion.path
                     className="flow-edge"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ duration: 0.35, delay: 0.12 + (seqCount + i) * 0.05, ease: 'easeOut' }}
                     d={`M ${x1} ${yStart} Q ${midX} ${yStart - arcHeight} ${x2} ${yStart - 4}`}
                     fill="none"
                     stroke={e.isBackEdge ? '#DC2626' : '#3B82F6'}
@@ -718,7 +675,13 @@ export function LogicView() {
               const isCyclic = cyclicPageIds.has(p.id);
               return (
                 <g key={p.id} transform={`translate(${x}, ${y})`}>
-                  <g className="flow-node" filter="url(#tp-node-shadow)">
+                  <motion.g
+                    className="flow-node"
+                    filter="url(#tp-node-shadow)"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.4, delay: idx * 0.06, ease: EASE_OUT_EXPO }}
+                  >
                     <rect
                       width={nodeWidth}
                       height={nodeHeight}
@@ -733,7 +696,7 @@ export function LogicView() {
                     <text x="14" y="46" fontSize="12" fontWeight="600" fill="#121A2B">
                       {p.title.slice(0, 12)}
                     </text>
-                  </g>
+                  </motion.g>
                 </g>
               );
             })}

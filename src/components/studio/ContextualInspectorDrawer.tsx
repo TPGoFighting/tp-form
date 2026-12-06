@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ChevronDown, Copy, Sparkles, Trash2 } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { fieldRegistry } from '../../core/registry.ts';
 import { useDevMode } from '../../core/stores/devModeStore.ts';
 import { useStudioStore } from '../../core/stores/studioStore.ts';
@@ -673,7 +674,19 @@ export function ContextualInspectorDrawer() {
     updateField,
     deleteField,
     duplicateField,
-  } = useStudioStore();
+  } = useStudioStore(
+    useShallow((s) => ({
+      form: s.form,
+      selectedPageId: s.selectedPageId,
+      selectedFieldId: s.selectedFieldId,
+      inspectorOpen: s.inspectorOpen,
+      closeInspector: s.closeInspector,
+      setAiOpen: s.setAiOpen,
+      updateField: s.updateField,
+      deleteField: s.deleteField,
+      duplicateField: s.duplicateField,
+    }))
+  );
   const field = form?.pages
     .find((page) => page.id === selectedPageId)
     ?.fields.find((item) => item.id === selectedFieldId);

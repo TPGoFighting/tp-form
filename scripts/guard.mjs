@@ -270,7 +270,12 @@ function rel(filePath) {
 
 // 12. Server user-facing strings must not leak Antigravity or DAG literals
 {
-  const files = ['server/aiGenerator.ts', 'server/antigravityCli.ts', 'server/routes/ai.ts'];
+  const files = [
+    'server/aiGenerator.ts',
+    'server/antigravityCli.ts',
+    'server/routes/ai.ts',
+    ...walkFiles(path.join(ROOT, 'server/ai'), ['.ts']).map((fp) => rel(fp)).sort(),
+  ];
   const bad = [];
   for (const relPath of files) {
     const fp = path.join(ROOT, relPath);

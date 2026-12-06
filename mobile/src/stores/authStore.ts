@@ -1,10 +1,10 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { Platform } from 'react-native';
 import { create } from 'zustand';
-import { api, ApiError, onApiUnauthorized, type ApiContext } from '../lib/api';
+import { api, ApiError, type ApiContext } from '../lib/api';
 import { readLocal, scopedKey, tokenStorage, writeLocal } from '../lib/storage';
 import type { AuthUser } from '../shared/schema';
-import { hydrateDevMode, resolveApiBase, useDevModeStore } from './devModeStore';
+import { hydrateDevMode, resolveApiBase } from './devModeStore';
 
 type LoginInput = Parameters<typeof api.authLogin>[0];
 type RegisterInput = Parameters<typeof api.authRegister>[0];
@@ -23,6 +23,8 @@ interface AuthState {
   logout: () => Promise<void>;
   toggleBiometric: (enabled?: boolean) => Promise<boolean>;
   unlockBiometric: () => Promise<boolean>;
+  handleUnauthorized: (context: ApiContext) => void;
+  switchEndpoint: (endpoint: string) => void;
 }
 
 const biometricKey = (endpoint: string) => scopedKey('biometric', endpoint, '');
@@ -158,25 +160,20 @@ export const useAuthStore = create<AuthState>((set, get) => {
         if (id === operation) set({ loading: false });
       }
     },
+    handleUnauthorized: ({ endpoint, token }) => {
+      const state = get();
+      if (!token || state.endpoint !== endpoint || state.token !== token) return;
+      ++operation;
+      set({ user: null, token: null, loading: false });
+      void saveToken(endpoint, null).catch(() => undefined);
+    },
+    switchEndpoint: (endpoint) => {
+      ++operation;
+      bootstrapTask = null;
+      set({ endpoint, hydrated: false, user: null, token: null, biometricLocked: false, biometricEnabled: false });
+      void get().bootstrap();
+    },
   };
-});
-
-onApiUnauthorized(({ endpoint, token }) => {
-  const state = useAuthStore.getState();
-  if (!token || state.endpoint !== endpoint || state.token !== token) return;
-  ++operation;
-  useAuthStore.setState({ user: null, token: null, loading: false });
-  void saveToken(endpoint, null).catch(() => undefined);
-});
-
-useDevModeStore.subscribe((state, previous) => {
-  const endpoint = resolveApiBase(state);
-  const auth = useAuthStore.getState();
-  if (!useDevModeStore.persist?.hasHydrated() || endpoint === resolveApiBase(previous)) return;
-  ++operation;
-  bootstrapTask = null;
-  useAuthStore.setState({ endpoint, hydrated: false, user: null, token: null, biometricLocked: false, biometricEnabled: false });
-  void auth.bootstrap();
 });
 
 export function getWorkspaceSession() {

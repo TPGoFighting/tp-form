@@ -2,9 +2,9 @@ import { create } from 'zustand';
 import { api, brandAiCopy, streamAiForm, type AiFormArtifact, type AiFormRequest, type AiStep } from '../lib/api';
 import { readLocal, scopedKey, writeLocal } from '../lib/storage';
 import type { FormSchema } from '../shared/schema';
-import { getWorkspaceSession, isCurrentSession, useAuthStore, type WorkspaceSession } from './authStore';
+import { getWorkspaceSession, isCurrentSession, type WorkspaceSession } from './authStore';
 import { useDevModeStore } from './devModeStore';
-import { useEditorStore } from './editorStore';
+import { alignServerFields, SERVER_SCHEMA_FIELDS, useEditorStore } from './editorStore';
 import { useWorkspaceStore } from './workspaceStore';
 
 export const WORKSPACE_AI_THREAD = 'workspace';
@@ -54,6 +54,7 @@ interface AiState {
   applyArtifact: (threadId: string, force?: boolean) => Promise<ApplyResult>;
   discardArtifact: (threadId: string) => void;
   revertArtifact: (threadId: string) => Promise<boolean>;
+  reset: () => void;
 }
 
 const threadKey = (scope: WorkspaceSession, id: string) => scopedKey('ai-thread', scope.endpoint, scope.workspaceId, id);
@@ -62,11 +63,10 @@ let controller: AbortController | null = null;
 
 function comparable(schema: FormSchema | null) {
   if (!schema) return null;
-  const {
-    updatedAt: _updated, createdAt: _created, publishedAt: _published, publishedVersion: _publishedVersion,
-    version: _version, hasUnpublishedChanges: _unpublished, status: _status, archivedFields: _archivedFields,
-    slug: _slug, workspaceId: _workspace, ...content
-  } = schema;
+  const content: Partial<FormSchema> = { ...schema };
+  for (const key of SERVER_SCHEMA_FIELDS) {
+    if (key !== 'id') delete content[key];
+  }
   return JSON.stringify(content);
 }
 
@@ -141,7 +141,7 @@ export const useAiStore = create<AiState>((set, get) => {
     setSelectedModel: (selectedModel) => set({ selectedModel }),
     setAutoApply: (autoApply) => set({ autoApply }),
     setCustomLlm: (customLlm) => {
-      if (useDevModeStore.getState().devMode) set({ customLlm });
+      if (customLlm === null || useDevModeStore.getState().devMode) set({ customLlm });
     },
     sendPrompt: async ({ threadId, prompt, mode, currentSchema }) => {
       const scope = getWorkspaceSession();
@@ -231,14 +231,7 @@ export const useAiStore = create<AiState>((set, get) => {
         const next = artifact.result.schema;
         let applied: FormSchema;
         if (current) {
-          editor.mutateSchema((draft) => ({
-            ...next, ...{
-              id: draft.id, workspaceId: draft.workspaceId, createdAt: draft.createdAt, updatedAt: draft.updatedAt,
-              status: draft.status, version: draft.version, publishedVersion: draft.publishedVersion,
-              publishedAt: draft.publishedAt, hasUnpublishedChanges: draft.hasUnpublishedChanges,
-              slug: draft.slug, archivedFields: draft.archivedFields,
-            },
-          }));
+          editor.mutateSchema((draft) => alignServerFields(next, draft));
           applied = useEditorStore.getState().schema ?? current;
         } else {
           applied = await useWorkspaceStore.getState().createForm(next);
@@ -272,11 +265,7 @@ export const useAiStore = create<AiState>((set, get) => {
             set({ error: '表单有后续改动，无法撤回' });
             return false;
           }
-          editor.mutateSchema((draft) => ({
-            ...prior, version: draft.version, updatedAt: draft.updatedAt, status: draft.status,
-            publishedVersion: draft.publishedVersion, publishedAt: draft.publishedAt,
-            hasUnpublishedChanges: draft.hasUnpublishedChanges, archivedFields: draft.archivedFields, slug: draft.slug,
-          }));
+          editor.mutateSchema((draft) => alignServerFields(prior, draft));
         } else {
           const latest = await api.getForm(artifact.appliedSchema.id, scope);
           if (!isCurrentSession(scope)) return false;
@@ -296,19 +285,12 @@ export const useAiStore = create<AiState>((set, get) => {
         if (isCurrentSession(scope)) set({ applying: false });
       }
     },
+    reset: () => {
+      get().abort();
+      set({
+        threads: {}, models: [], online: false, selectedModel: '', autoApply: false, customLlm: null,
+        activeThreadId: null, steps: [], error: null, applying: false,
+      });
+    },
   };
-});
-
-useAuthStore.subscribe((state, previous) => {
-  if (state.token !== previous.token || state.endpoint !== previous.endpoint) {
-    useAiStore.getState().abort();
-    useAiStore.setState({
-      threads: {}, models: [], online: false, selectedModel: '', autoApply: false, customLlm: null,
-      activeThreadId: null, steps: [], error: null, applying: false,
-    });
-  }
-});
-
-useDevModeStore.subscribe(({ devMode }) => {
-  if (!devMode && useAiStore.getState().customLlm) useAiStore.setState({ customLlm: null });
 });

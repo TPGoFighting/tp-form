@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { api } from '../lib/api';
 import { readLocal, removeLocal, scopedKey, writeLocal } from '../lib/storage';
 import type { FormSchema, FormSummary, FormTemplate } from '../shared/schema';
-import { getWorkspaceSession, isCurrentSession, useAuthStore, type WorkspaceSession } from './authStore';
+import { getWorkspaceSession, isCurrentSession, type WorkspaceSession } from './authStore';
 
 interface WorkspaceSnapshot {
   forms: FormSummary[];
@@ -29,6 +29,7 @@ interface WorkspaceState {
   permanentDelete: (id: string) => Promise<void>;
   updateFormMeta: (id: string, patch: FormMetaPatch) => Promise<FormSchema>;
   clearOfflineCache: () => Promise<void>;
+  reset: () => void;
 }
 
 const empty = { forms: [], trashForms: [], templates: [], loading: false, offline: false, error: null, offlineCache: null };
@@ -117,12 +118,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       if (isCurrentSession(scope)) set({ offlineCache: null, loading: false });
       await queueCacheWrite(() => removeLocal(cacheKey(scope)));
     },
+    reset: () => {
+      ++requestId;
+      set(empty);
+    },
   };
-});
-
-useAuthStore.subscribe((state, previous) => {
-  if (state.token !== previous.token || state.endpoint !== previous.endpoint) {
-    ++requestId;
-    useWorkspaceStore.setState(empty);
-  }
 });

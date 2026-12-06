@@ -3,6 +3,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Monitor, Smartphone, Tablet, X } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
+import { useShallow } from 'zustand/react/shallow';
 import { navigate } from '../core/router.ts';
 import { useAuthStore } from '../core/stores/authStore.ts';
 import { useDevMode } from '../core/stores/devModeStore.ts';
@@ -109,7 +110,18 @@ const FROSTED_STAGE_GRADIENT =
 
 function StudioShell({ formId }: { formId: string }) {
   const { form, activeTab, aiOpen, viewport, setActiveTab, setAiOpen, setViewport, publishCurrentForm } =
-    useStudioStore();
+    useStudioStore(
+      useShallow((s) => ({
+        form: s.form,
+        activeTab: s.activeTab,
+        aiOpen: s.aiOpen,
+        viewport: s.viewport,
+        setActiveTab: s.setActiveTab,
+        setAiOpen: s.setAiOpen,
+        setViewport: s.setViewport,
+        publishCurrentForm: s.publishCurrentForm,
+      }))
+    );
   const devMode = useDevMode();
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -489,7 +501,9 @@ function StudioShell({ formId }: { formId: string }) {
 }
 
 export function StudioApp({ view, formId }: { view: 'workspace' | 'studio'; formId?: string }) {
-  const { user, initialized, bootstrap } = useAuthStore();
+  const { user, initialized, bootstrap } = useAuthStore(
+    useShallow((s) => ({ user: s.user, initialized: s.initialized, bootstrap: s.bootstrap }))
+  );
 
   useEffect(() => {
     if (!initialized) {

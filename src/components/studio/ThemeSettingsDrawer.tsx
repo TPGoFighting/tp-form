@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Eye, EyeOff, Loader2, RotateCcw, Upload } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import { api } from '../../core/api.ts';
 import { useDevModeStore } from '../../core/stores/devModeStore.ts';
 import { useStudioStore } from '../../core/stores/studioStore.ts';
@@ -52,7 +53,15 @@ function sanitizeSlug(raw: string): string {
 }
 
 export function ThemeSettingsDrawer() {
-  const { form, themeDrawerOpen, themeDrawerTab, setThemeDrawerOpen, mutateForm } = useStudioStore();
+  const { form, themeDrawerOpen, themeDrawerTab, setThemeDrawerOpen, mutateForm } = useStudioStore(
+    useShallow((s) => ({
+      form: s.form,
+      themeDrawerOpen: s.themeDrawerOpen,
+      themeDrawerTab: s.themeDrawerTab,
+      setThemeDrawerOpen: s.setThemeDrawerOpen,
+      mutateForm: s.mutateForm,
+    }))
+  );
   const devMode = useDevModeStore((s) => s.devMode);
   const setDevMode = useDevModeStore((s) => s.setDevMode);
 

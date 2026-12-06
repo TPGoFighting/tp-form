@@ -1,4 +1,4 @@
-import { Stack, useGlobalSearchParams, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
+import { Redirect, Stack, useGlobalSearchParams, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -17,6 +17,15 @@ const Studio = createContext({ id: '', add: () => {}, assistant: () => {} });
 export const useStudio = () => useContext(Studio);
 
 export default function StudioLayout() {
+  const hydrated = useAuthStore((s) => s.hydrated);
+  const user = useAuthStore((s) => s.user);
+
+  if (!hydrated) return <StageBackground />;
+  if (!user) return <Redirect href="/(auth)/welcome" />;
+  return <StudioSession />;
+}
+
+function StudioSession() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const path = usePathname();

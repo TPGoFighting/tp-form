@@ -89,24 +89,15 @@ export default function AnalyticsScreen() {
   }, [id]);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     setError(false);
     const from = range === 'all' ? undefined : new Date(Date.now() - Number.parseInt(range, 10) * 864e5).toISOString();
-    const loadRows = async () => {
-      const pageSize = 200;
-      const first = await api.listSubmissionsPaged(id, { from, pageSize });
-      const rows = [...first.items];
-      for (let page = 2; active && rows.length < first.total; page++) {
-        const next = await api.listSubmissionsPaged(id, { from, page, pageSize });
-        if (!next.items.length) break;
-        rows.push(...next.items);
-      }
-      return rows;
-    };
-    void Promise.all([api.getAnalytics(id, range), loadRows()]).then(([data, responses]) => {
-      if (active) setSnapshot({ range, data, responses });
-    }).catch((error) => { if (active) { setError(true); report(error); } });
-    return () => { active = false; };
+    void Promise.all([api.getAnalytics(id, range), api.listAllSubmissions(id, { from }, { signal: controller.signal })]).then(([data, result]) => {
+      if (!controller.signal.aborted) setSnapshot({ range, data, responses: result.items });
+    }).catch((error) => {
+      if (!controller.signal.aborted) { setError(true); report(error); }
+    });
+    return () => { controller.abort(); };
   }, [id, range, refresh]);
 
   if (!schema) return null;

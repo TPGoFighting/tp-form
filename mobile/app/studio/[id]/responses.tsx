@@ -95,25 +95,17 @@ export default function ResponsesScreen() {
   const [limit, setLimit] = useState(40);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
     setLoadState('loading');
-    const load = async () => {
-      const pageSize = 200;
-      const first = await api.listSubmissionsPaged(id, { pageSize });
-      const results = [...first.items];
-      for (let page = 2; active && results.length < first.total; page++) {
-        const next = await api.listSubmissionsPaged(id, { page, pageSize });
-        if (!next.items.length) break;
-        results.push(...next.items);
-      }
-      if (active) {
-        setRows([...new Map(results.map((row) => [row.id, row])).values()]);
-        setArchived(first.archivedFields);
-        setLoadState('ready');
-      }
-    };
-    void load().catch((error) => { if (active) { setLoadState('error'); report(error); } });
-    return () => { active = false; };
+    void api.listAllSubmissions(id, undefined, { signal: controller.signal }).then(({ items, archivedFields }) => {
+      if (controller.signal.aborted) return;
+      setRows(items);
+      setArchived(archivedFields);
+      setLoadState('ready');
+    }).catch((error) => {
+      if (!controller.signal.aborted) { setLoadState('error'); report(error); }
+    });
+    return () => { controller.abort(); };
   }, [id, reload]);
 
   if (!schema) return null;

@@ -22,6 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { useShallow } from 'zustand/react/shallow';
 import {
   AI_MODEL_STORAGE_KEY,
   brandAiCopy,
@@ -398,7 +399,14 @@ export function AiFormDrawer({
   onStreamingStateChange?: (state: AgentOrbState) => void;
 }) {
   const devMode = useDevMode();
-  const { form, aiRefineFieldId, setActiveTab, setAiOpen } = useStudioStore();
+  const { form, aiRefineFieldId, setActiveTab, setAiOpen } = useStudioStore(
+    useShallow((s) => ({
+      form: s.form,
+      aiRefineFieldId: s.aiRefineFieldId,
+      setActiveTab: s.setActiveTab,
+      setAiOpen: s.setAiOpen,
+    }))
+  );
   const pendingAiPrompt = useWorkspaceStore((state) => state.pendingAiPrompt);
   const pendingAiFormId = useWorkspaceStore((state) => state.pendingAiFormId);
   const scopedField = form?.pages.flatMap((page) => page.fields).find((field) => field.id === aiRefineFieldId);

@@ -79,11 +79,6 @@ export default defineConfig({
               test: (id) => isPackageIn(id, (pkg) => pkg === 'zustand' || pkg.startsWith('@radix-ui/')),
             },
             {
-              name: 'vendor-gsap',
-              priority: 30,
-              test: (id) => isPackageIn(id, (pkg) => pkg === 'gsap'),
-            },
-            {
               name: 'vendor-dnd',
               priority: 30,
               test: (id) => isPackageIn(id, (pkg) => pkg.startsWith('@dnd-kit/')),

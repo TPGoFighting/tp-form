@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { api, ApiError } from '../lib/api';
 import { readLocal, scopedKey, writeLocal } from '../lib/storage';
 import type { FormSchema } from '../shared/schema';
-import { getWorkspaceSession, isCurrentSession, useAuthStore, type WorkspaceSession } from './authStore';
+import { getWorkspaceSession, isCurrentSession, type WorkspaceSession } from './authStore';
 
 export interface EditorConflict {
   message: string;
@@ -40,6 +40,7 @@ interface EditorState {
   resolveConflictReload: () => Promise<boolean>;
   resolveConflictOverwrite: () => Promise<boolean>;
   publishForm: () => Promise<FormSchema | null>;
+  reset: () => void;
 }
 
 const empty = {
@@ -51,7 +52,12 @@ const draftKey = (scope: WorkspaceSession, id: string) => scopedKey('form-draft'
 const draftWrites = new Map<string, Promise<void>>();
 const cloneSchema = (schema: FormSchema) => JSON.parse(JSON.stringify(schema)) as FormSchema;
 
-function alignServerFields(schema: FormSchema, server: FormSchema): FormSchema {
+export const SERVER_SCHEMA_FIELDS = [
+  'id', 'workspaceId', 'version', 'status', 'createdAt', 'updatedAt',
+  'publishedVersion', 'publishedAt', 'hasUnpublishedChanges', 'slug', 'archivedFields',
+] as const satisfies ReadonlyArray<keyof FormSchema>;
+
+export function alignServerFields(schema: FormSchema, server: FormSchema): FormSchema {
   return {
     ...schema, id: server.id, workspaceId: server.workspaceId, version: server.version, status: server.status,
     createdAt: server.createdAt, updatedAt: server.updatedAt, publishedVersion: server.publishedVersion,
@@ -280,15 +286,12 @@ export const useEditorStore = create<EditorState>((set, get) => {
         return null;
       }
     },
+    reset: () => {
+      ++generation;
+      clearTimeout(timer);
+      saveTask = null;
+      baseUpdatedAt = '';
+      set(empty);
+    },
   };
-});
-
-useAuthStore.subscribe((state, previous) => {
-  if (state.token !== previous.token || state.endpoint !== previous.endpoint) {
-    ++generation;
-    clearTimeout(timer);
-    saveTask = null;
-    baseUpdatedAt = '';
-    useEditorStore.setState(empty);
-  }
 });
