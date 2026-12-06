@@ -1,12 +1,6 @@
 import type { ComponentType } from 'react';
 import type { FieldType, FormField, ThemeConfig } from '../shared/schema.ts';
 
-export interface BuilderPluginProps {
-  field: FormField;
-  isSelected: boolean;
-  onUpdateField: (patch: Partial<FormField>) => void;
-}
-
 export interface RendererPluginProps {
   field: FormField;
   value: unknown;
@@ -15,6 +9,10 @@ export interface RendererPluginProps {
   required: boolean;
   theme: ThemeConfig;
   showKeyHints?: boolean;
+  formId?: string;
+  previewMode?: boolean;
+  optionCounts?: Record<string, number>;
+  allValues?: Record<string, unknown>;
   onChange: (value: unknown) => void;
   onBlur?: () => void;
 }
@@ -25,7 +23,6 @@ export interface FieldPlugin {
   category: 'basic' | 'choice' | 'advanced' | 'payment';
   iconName: string;
   defaultField: () => Omit<FormField, 'id'>;
-  BuilderView: ComponentType<BuilderPluginProps>;
   RendererView: ComponentType<RendererPluginProps>;
   validate: (value: unknown, field: FormField, required: boolean) => string | null;
   serializeForExport: (value: unknown) => string;
@@ -44,10 +41,6 @@ class FieldPluginRegistry {
 
   getAll(): FieldPlugin[] {
     return Array.from(this.plugins.values());
-  }
-
-  getByCategory(category: FieldPlugin['category']): FieldPlugin[] {
-    return this.getAll().filter((p) => p.category === category);
   }
 }
 

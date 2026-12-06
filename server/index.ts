@@ -1,8 +1,9 @@
+import './env.ts';
 import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadServerEnv } from './env.ts';
+import { resolvePublicOrigin } from './http.ts';
 import { startOutboxWorker } from './outbox.ts';
 import aiRouter from './routes/ai.ts';
 import analyticsRouter from './routes/analytics.ts';
@@ -13,15 +14,12 @@ import shareRouter, {
   injectShareMetaHtml,
   loadFormSchemaById,
   resolveHomeShareMeta,
-  resolvePublicOrigin,
 } from './routes/share.ts';
 import submissionsRouter from './routes/submissions.ts';
 import templatesRouter from './routes/templates.ts';
 import uploadsRouter from './routes/uploads.ts';
 import webhooksAndFeedbackRouter from './routes/webhooksAndFeedback.ts';
 import { resolveFormShareMeta } from '../src/shared/shareMeta.ts';
-
-loadServerEnv();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -46,6 +44,7 @@ app.use((req, res, next) => {
   }
   next();
 });
+// Must mount before express.json() so express.raw({ type: '*/*' }) receives unparsed binary bodies.
 app.use(uploadsRouter);
 app.use(express.json({ limit: '5mb' }));
 

@@ -408,5 +408,5 @@ export function startOutboxWorker(): NodeJS.Timeout {
   setInterval(pruneExpiredSubmissions, 6 * 60 * 60_000).unref();
   return setInterval(() => {
     void processOutboxBatch();
-  }, 2000);
+  }, 2000).unref();
 }

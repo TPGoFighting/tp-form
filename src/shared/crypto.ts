@@ -2,23 +2,14 @@ import type { EncryptedEnvelope } from './schema.ts';
 
 function toBase64(bytes: ArrayBuffer | Uint8Array): string {
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  if (typeof Buffer !== 'undefined') {
-    return Buffer.from(arr).toString('base64');
-  }
   let binary = '';
-  for (let i = 0; i < arr.byteLength; i++) {
-    binary += String.fromCharCode(arr[i]);
+  for (let i = 0; i < arr.byteLength; i += 8192) {
+    binary += String.fromCharCode(...arr.subarray(i, i + 8192));
   }
   return btoa(binary);
 }
 
 function fromBase64(b64: string): Uint8Array<ArrayBuffer> {
-  if (typeof Buffer !== 'undefined') {
-    const buf = Buffer.from(b64, 'base64');
-    const out = new Uint8Array(new ArrayBuffer(buf.length));
-    out.set(buf);
-    return out;
-  }
   const binary = atob(b64);
   const out = new Uint8Array(new ArrayBuffer(binary.length));
   for (let i = 0; i < binary.length; i++) {
@@ -93,6 +84,9 @@ export async function decryptSubmissionPayload(
   envelope: EncryptedEnvelope,
   privateKeyJwk: JsonWebKey
 ): Promise<Record<string, unknown>> {
+  if (envelope.alg !== 'RSA-OAEP+AES-256-GCM') {
+    throw new Error(`Unsupported encryption algorithm: ${String(envelope.alg)}`);
+  }
   const subtle = globalThis.crypto.subtle;
   const rsaPrivate = await subtle.importKey(
     'jwk',

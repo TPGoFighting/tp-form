@@ -14,13 +14,6 @@ export const SPRING_FLUID = {
   bounce: 0,
 };
 
-export const SPRING_TACTILE = {
-  type: 'spring' as const,
-  stiffness: 620,
-  damping: 34,
-  mass: 0.6,
-};
-
 export const SPRING_SMOOTH = {
   type: 'spring' as const,
   stiffness: 360,
@@ -36,7 +29,6 @@ export const SPRING_SHEET = {
 };
 
 export const EASE_OUT_EXPO = [0.16, 1, 0.3, 1] as const;
-export const EASE_APPLE_SHEET = [0.32, 0.72, 0, 1] as const;
 
 export function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined') return false;
@@ -60,6 +52,10 @@ export function isDarkHex(hex?: string): boolean {
   return lum < 0.42;
 }
 
+export function isFrostedTheme(theme?: { presetId?: string } | null): boolean {
+  return theme?.presetId === 'tp-frosted' || theme?.presetId === 'glacial-mist';
+}
+
 export function fireGlacialConfetti(): void {
   if (prefersReducedMotion()) return;
   try {
@@ -74,5 +70,3 @@ export function fireGlacialConfetti(): void {
     // ignore in headless / non-canvas environments
   }
 }
-
-export const fireMonochromeConfetti = fireGlacialConfetti;

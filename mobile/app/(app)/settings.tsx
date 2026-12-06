@@ -180,10 +180,10 @@ export default function Settings() {
           </View>
           <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
             <CeramicCard style={styles.profile}>
-              <View style={styles.avatar}><Text style={styles.initials}>{brandAiCopy(initials)}</Text></View>
+              <View style={styles.avatar}><Text style={styles.initials}>{initials}</Text></View>
               <View style={styles.identity}>
-                <Text style={typography.title} numberOfLines={1}>{brandAiCopy(user?.name ?? '')}</Text>
-                <Text style={typography.secondary} numberOfLines={1}>{brandAiCopy(user?.email ?? '')}</Text>
+                <Text style={typography.title} numberOfLines={1}>{user?.name ?? ''}</Text>
+                <Text style={typography.secondary} numberOfLines={1}>{user?.email ?? ''}</Text>
               </View>
               <View style={[styles.chip, { alignSelf: 'center' }]}><Text style={styles.role}>{user?.role.toUpperCase()}</Text></View>
             </CeramicCard>

@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import { Image, Palette, Plus, Sparkles, SquareUser, Trash2 } from 'lucide-react';
 import { useStudioStore } from '../../core/stores/studioStore.ts';
 import type { FieldType, FormCover, FormPage, FormSchema, ThemeConfig } from '../../shared/schema.ts';
-import { isDarkHex, prefersReducedMotion } from '../ui/motion.ts';
+import { isDarkHex, isFrostedTheme, prefersReducedMotion } from '../ui/motion.ts';
 import { FormCoverStrip, FormLogoBadge } from '../ui/FormCover.tsx';
 import { DocumentBlock } from './DocumentBlock.tsx';
 import { SlashCommandMenu, type SlashAction } from './SlashCommandMenu.tsx';
@@ -212,7 +212,7 @@ export function DocumentEditor() {
   }
 
   const dark = isDarkHex(form.theme.surfaceColor);
-  const frostedBackdrop = !dark && (form.theme.presetId === 'tp-frosted' || form.theme.presetId === 'glacial-mist');
+  const frostedBackdrop = !dark && isFrostedTheme(form.theme);
   const mainStyle: CSSProperties = {
     backgroundColor: form.theme.backgroundColor,
     ...(frostedBackdrop

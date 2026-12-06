@@ -125,7 +125,9 @@ export default function Templates() {
                     <PressScale style={styles.template} onPress={() => { setDeleting(false); setPreview(item); }}>
                       <View style={styles.cover}>
                         <Image source={shareCovers[resolveShareCoverKey(item.schema)].wide} style={StyleSheet.absoluteFill} contentFit="cover" />
-                        <Text numberOfLines={1} style={styles.category}>{brandAiCopy(item.category)}</Text>
+                        <View style={styles.categoryBadge}>
+                          <Text numberOfLines={1} style={styles.category}>{brandAiCopy(item.category)}</Text>
+                        </View>
                       </View>
                       <View style={styles.detail}>
                         <Text numberOfLines={2} style={styles.name}>{brandAiCopy(item.name)}</Text>
@@ -163,7 +165,9 @@ export default function Templates() {
             <Text style={styles.name}>{brandAiCopy(page.title)}</Text>
             <View style={styles.pills}>
               {page.fields.filter((field) => field.type !== 'hidden').map((field) => (
-                <Text key={field.id} style={styles.field}>{brandAiCopy(field.label)}</Text>
+                <View key={field.id} style={styles.fieldBadge}>
+                  <Text style={styles.field}>{brandAiCopy(field.label)}</Text>
+                </View>
               ))}
             </View>
           </View>
@@ -200,14 +204,16 @@ const styles = StyleSheet.create({
   card: { padding: 0, borderRadius: 18 },
   template: { alignItems: 'stretch', borderRadius: 18 },
   cover: { aspectRatio: 1.6, margin: 3, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.sapphireWash },
-  category: { position: 'absolute', maxWidth: '92%', left: 6, top: 6, ...typography.secondary, color: colors.sapphire, backgroundColor: colors.glass, fontWeight: '700', borderRadius: 99, paddingHorizontal: 8, paddingVertical: 4 },
+  categoryBadge: { position: 'absolute', maxWidth: '92%', left: 6, top: 6, backgroundColor: colors.glass, borderRadius: 99, borderCurve: 'continuous', paddingHorizontal: 8, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
+  category: { ...typography.secondary, color: colors.sapphire, fontWeight: '700', includeFontPadding: false },
   detail: { paddingHorizontal: 10, paddingTop: 5, paddingBottom: 10, minHeight: 67, gap: 5 },
   name: { ...typography.body, fontWeight: '700' },
   count: { ...typography.secondary, ...typography.numbers },
   empty: { ...typography.secondary, textAlign: 'center', marginTop: 25 },
   outline: { gap: 6, paddingBottom: 5 },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  field: { ...typography.secondary, backgroundColor: colors.sapphireWash, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 99, overflow: 'hidden' },
+  fieldBadge: { backgroundColor: colors.sapphireWash, paddingHorizontal: 9, paddingVertical: 5, borderRadius: 99, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
+  field: { ...typography.secondary, includeFontPadding: false },
   input: { minHeight: 48, paddingHorizontal: 12, borderWidth: hairlineWidth, borderColor: colors.hairline, borderRadius: 14, backgroundColor: colors.surface, ...typography.body },
   source: { flexDirection: 'row', justifyContent: 'space-between', gap: 7, borderRadius: 14, padding: 10, backgroundColor: colors.surface },
   sourceName: { ...typography.body, flex: 1 },

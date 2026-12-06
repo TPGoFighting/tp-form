@@ -22,6 +22,13 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import {
+  AI_MODEL_STORAGE_KEY,
+  brandAiCopy,
+  formatAiEngineLabel,
+  loadStoredLlmConfig,
+  saveStoredLlmConfig,
+} from '../core/aiConfig.ts';
 import { api } from '../core/api.ts';
 import { useDevMode } from '../core/stores/devModeStore.ts';
 import { useStudioStore } from '../core/stores/studioStore.ts';
@@ -67,12 +74,6 @@ interface ChatMessage {
   scopeId?: string | null;
 }
 
-interface LlmLocalConfig {
-  baseUrl: string;
-  apiKey: string;
-  model: string;
-}
-
 interface AiModelItem {
   id: string;
   label: string;
@@ -92,72 +93,39 @@ interface AiThreadContextValue {
 const AiThreadContext = createContext<AiThreadContextValue | null>(null);
 
 const WIDTH_STORAGE_KEY = 'tp_ai_drawer_width';
-const LLM_STORAGE_KEY = 'tp_ai_llm_config';
-const MODEL_STORAGE_KEY = 'tp_ai_selected_model';
 const AUTO_APPLY_STORAGE_KEY = 'tp_ai_auto_apply';
 const CHAT_MESSAGE_LIMIT = 30;
 const CHAT_STORAGE_BUDGET = 500_000;
 const DEFAULT_WIDTH = 408;
 const MIN_WIDTH = 316;
 
-export function loadStoredLlmConfig(): LlmLocalConfig {
-  const config = { baseUrl: '', apiKey: '', model: '' };
-  try {
-    const stored = JSON.parse(localStorage.getItem(LLM_STORAGE_KEY) ?? 'null') as Partial<LlmLocalConfig> | null;
-    if (typeof stored?.baseUrl === 'string') config.baseUrl = stored.baseUrl;
-    if (typeof stored?.model === 'string') config.model = stored.model;
-    if (typeof stored?.apiKey === 'string') {
-      if (stored.apiKey && sessionStorage.getItem(LLM_STORAGE_KEY) === null) {
-        sessionStorage.setItem(LLM_STORAGE_KEY, stored.apiKey);
-      }
-      localStorage.setItem(LLM_STORAGE_KEY, JSON.stringify({ baseUrl: config.baseUrl, model: config.model }));
-    }
-  } catch {
-    // Storage can be disabled or contain malformed legacy data.
-  }
-  try {
-    config.apiKey = sessionStorage.getItem(LLM_STORAGE_KEY) ?? '';
-  } catch {
-    // Session storage may be unavailable independently of local storage.
-  }
-  return config;
-}
-
-export function brandAiCopy(text: string): string {
-  return text
-    .replace(/Antigravity/gi, 'AI 助手')
-    .replace(/TokenPool/gi, 'AI 助手')
-    .replace(/FormCraft/gi, 'TP Form')
-    .replace(/https?:\/\/(?:127\.0\.0\.1|localhost):\d+\S*/gi, '服务器节点');
-}
-
 function formatEngineBadge(engine?: string, model?: string): { text: string; title: string; cls: string } | null {
-  if (!engine) return null;
+  const text = formatAiEngineLabel(engine, model);
+  if (!engine || !text) return null;
   if (engine === 'antigravity') {
-    const shortModel = model ? model.replace(/-low$/i, '') : '';
     return {
-      text: shortModel ? `AI 助手 · ${shortModel}` : 'AI 助手',
+      text,
       title: `AI 助手${model ? ` (${model})` : ''}`,
       cls: 'border-[#BFDBFE] bg-[#EFF6FF] text-[#1D4ED8]',
     };
   }
   if (engine === 'llm' || engine === 'tokenpool') {
     return {
-      text: model ? `LLM · ${model}` : '实网 LLM',
+      text,
       title: `由在线模型 (${model || engine}) 执行`,
       cls: 'border-[#CBD5E1] bg-[#F8FAFC] text-[#334155]',
     };
   }
   if (engine === 'architect-fallback') {
     return {
-      text: '容灾 · 本地建筑师',
+      text,
       title: '远端模型暂不可用，已自动切换为本地规则建筑师',
       cls: 'border-[#FCD34D] bg-[#FFFBEB] text-[#B45309]',
     };
   }
   if (engine === 'architect') {
     return {
-      text: '本地建筑师',
+      text,
       title: '本地规则引擎',
       cls: 'border-[#E2E8F0] bg-[#F8FAFC] text-[#64748B]',
     };
@@ -483,7 +451,7 @@ export function AiFormDrawer({
   ]);
   const [selectedModel, setSelectedModel] = useState<string>(() => {
     try {
-      return localStorage.getItem(MODEL_STORAGE_KEY) || 'auto';
+      return localStorage.getItem(AI_MODEL_STORAGE_KEY) || 'auto';
     } catch {
       return 'auto';
     }
@@ -549,21 +517,12 @@ export function AiFormDrawer({
   }, [autoApply]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(LLM_STORAGE_KEY, JSON.stringify({ baseUrl: llmConfig.baseUrl, model: llmConfig.model }));
-    } catch {
-      // ignore
-    }
-    try {
-      sessionStorage.setItem(LLM_STORAGE_KEY, llmConfig.apiKey);
-    } catch {
-      // ignore
-    }
+    saveStoredLlmConfig(llmConfig);
   }, [llmConfig]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(MODEL_STORAGE_KEY, selectedModel);
+      localStorage.setItem(AI_MODEL_STORAGE_KEY, selectedModel);
     } catch {
       // ignore
     }

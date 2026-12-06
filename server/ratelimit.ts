@@ -1,4 +1,4 @@
-import type { Request } from 'express';
+import type { Request, RequestHandler } from 'express';
 
 interface Bucket {
   tokens: number;
@@ -74,4 +74,20 @@ export function getClientIp(req: Request): string {
   const xff = req.headers['x-forwarded-for'];
   if (typeof xff === 'string' && xff.trim()) return xff.split(',')[0].trim();
   return req.ip || req.socket?.remoteAddress || 'unknown';
+}
+
+export function createRateLimitMiddleware(
+  limiter: TokenBucketLimiter,
+  message = '操作过于频繁，请稍后再试',
+  keyFn: (req: Request) => string = getClientIp
+): RequestHandler {
+  return (req, res, next) => {
+    const rate = limiter.consume(keyFn(req));
+    if (!rate.allowed) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      res.status(429).json({ error: message, retryAfterSec: rate.retryAfterSec });
+      return;
+    }
+    next();
+  };
 }

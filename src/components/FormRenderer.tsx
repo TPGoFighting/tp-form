@@ -16,7 +16,7 @@ import type { FormField, FormPage, FormSchema, SubmissionRecord } from '../share
 import { evaluateLogic, getNextPageIndex } from '../shared/logicEngine.ts';
 import { extractUrlPrefills, resolvePipedText } from '../shared/piping.ts';
 import { encryptSubmissionPayload } from '../shared/crypto.ts';
-import { fieldRegistry, getRadiusClass, type RendererPluginProps } from '../core/registry.ts';
+import { fieldRegistry, getRadiusClass } from '../core/registry.ts';
 import { ApiError, api } from '../core/api.ts';
 import { FormCoverStrip, FormLogoBadge } from './ui/FormCover.tsx';
 import {
@@ -25,6 +25,7 @@ import {
   SPRING_SNAPPY,
   fireGlacialConfetti,
   isDarkHex,
+  isFrostedTheme,
   prefersReducedMotion,
 } from './ui/motion.ts';
 
@@ -1284,8 +1285,6 @@ export function FormRenderer({
     <form
       ref={formRef}
       noValidate
-      data-form-id={schema.id}
-      data-preview={previewMode ? '1' : '0'}
       onSubmit={handleNextOrSubmit}
       className={`mx-auto w-full max-w-2xl overflow-hidden border ${surfaceGlassClass} ${getRadiusClass(schema.theme.borderRadius)} ${fontClass}`}
       style={surfaceStyle}
@@ -1347,7 +1346,7 @@ export function FormRenderer({
             style={{
               transformOrigin: 'left center',
               background:
-                schema.theme.presetId === 'tp-frosted' || schema.theme.presetId === 'glacial-mist'
+                isFrostedTheme(schema.theme)
                   ? `linear-gradient(90deg, ${schema.theme.accentColor}, #60A5FA)`
                   : schema.theme.accentColor,
             }}
@@ -1489,14 +1488,7 @@ export function FormRenderer({
               fieldsToRender.map((field) => {
                 const plugin = fieldRegistry.get(field.type);
                 if (!plugin) return null;
-                const RendererView = plugin.RendererView as React.ComponentType<
-                  RendererPluginProps & {
-                    formId?: string;
-                    previewMode?: boolean;
-                    optionCounts?: Record<string, number>;
-                    allValues?: Record<string, unknown>;
-                  }
-                >;
+                const RendererView = plugin.RendererView;
                 const isReq = isFieldRequired(field);
                 const error = errors[field.id];
                 const colSpan = !isCardMode && field.width === 'half' ? 'col-span-12 sm:col-span-6' : 'col-span-12';
@@ -1527,7 +1519,6 @@ export function FormRenderer({
                   <div
                     key={field.id}
                     data-field-id={field.id}
-                    data-option-counts={fieldCounts ? JSON.stringify(fieldCounts) : undefined}
                     className={colSpan}
                   >
                     {field.type !== 'heading' && !isTextBlock(field) && (

@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useDevMode } from '../core/stores/devModeStore.ts';
 import { useStudioStore } from '../core/stores/studioStore.ts';
+import { formatAiEngineLabel } from '../core/aiConfig.ts';
 import { api } from '../core/api.ts';
 import { fieldRegistry } from '../core/registry.ts';
 import { decryptSubmissionPayload } from '../shared/crypto.ts';
@@ -1130,11 +1131,7 @@ export function DataAnalyticsView() {
                           : 'border-[#CBD5E1] bg-white text-[#64748B]'
                     }`}
                   >
-                    {aiInsights.engine === 'antigravity'
-                      ? `AI 助手${aiInsights.model ? ` · ${aiInsights.model.replace(/-low$/i, '')}` : ''}`
-                      : aiInsights.engine === 'deterministic-fallback'
-                        ? '本地统计 · 容灾'
-                        : '本地统计'}
+                    {formatAiEngineLabel(aiInsights.engine, aiInsights.model) ?? '本地统计'}
                   </span>
                 </div>
 

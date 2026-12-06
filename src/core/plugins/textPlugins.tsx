@@ -1,36 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { BuilderPluginProps, FieldPlugin, RendererPluginProps } from '../registry.ts';
+import type { FieldPlugin, RendererPluginProps } from '../registry.ts';
 import { getRadiusClass } from '../registry.ts';
 import type { FormField } from '../../shared/schema.ts';
 import { isDarkHex } from '../../components/ui/motion.ts';
-
-function TextBuilderView({ field, onUpdateField }: BuilderPluginProps) {
-  return (
-    <input
-      type="text"
-      value={field.placeholder ?? ''}
-      onClick={(e) => e.stopPropagation()}
-      onChange={(e) => onUpdateField({ placeholder: e.target.value })}
-      placeholder="输入占位提示文本..."
-      aria-label={`${field.label} 占位符编辑`}
-      className="h-9 w-full rounded-md border border-[#E4E4E7] bg-[#FAFAFA] px-3 text-sm text-[#52525B] placeholder:text-[#A1A1AA] focus:border-[#0A0A0A] focus:bg-white focus:outline-none"
-    />
-  );
-}
-
-function LongTextBuilderView({ field, onUpdateField }: BuilderPluginProps) {
-  return (
-    <textarea
-      rows={2}
-      value={field.placeholder ?? ''}
-      onClick={(e) => e.stopPropagation()}
-      onChange={(e) => onUpdateField({ placeholder: e.target.value })}
-      placeholder="输入多行文本占位提示..."
-      aria-label={`${field.label} 占位符编辑`}
-      className="w-full resize-none rounded-md border border-[#E4E4E7] bg-[#FAFAFA] px-3 py-2 text-sm text-[#52525B] placeholder:text-[#A1A1AA] focus:border-[#0A0A0A] focus:bg-white focus:outline-none"
-    />
-  );
-}
 
 const INTERMEDIATE_NUMBER_RE = /^[+-]?$|^[+-]?\.$|^[+-]?\d+\.$|^[+-]?\d+\.\d*0+$/;
 const COMPLETE_NUMBER_RE = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
@@ -294,7 +266,6 @@ export const shortTextPlugin: FieldPlugin = {
   category: 'basic',
   iconName: 'Type',
   defaultField: () => ({ type: 'short_text', label: '单行文本', placeholder: '请输入内容', required: false, width: 'full' }),
-  BuilderView: TextBuilderView,
   RendererView: TextRendererView,
   validate: validateTextual,
   serializeForExport: serializeSimple,
@@ -306,7 +277,6 @@ export const longTextPlugin: FieldPlugin = {
   category: 'basic',
   iconName: 'AlignLeft',
   defaultField: () => ({ type: 'long_text', label: '详细说明', placeholder: '请输入详细描述', required: false, width: 'full' }),
-  BuilderView: LongTextBuilderView,
   RendererView: TextRendererView,
   validate: validateTextual,
   serializeForExport: serializeSimple,
@@ -318,7 +288,6 @@ export const emailPlugin: FieldPlugin = {
   category: 'basic',
   iconName: 'Mail',
   defaultField: () => ({ type: 'email', label: '电子邮箱', placeholder: 'name@example.com', required: true, width: 'full' }),
-  BuilderView: TextBuilderView,
   RendererView: TextRendererView,
   validate: validateTextual,
   serializeForExport: serializeSimple,
@@ -330,7 +299,6 @@ export const phonePlugin: FieldPlugin = {
   category: 'basic',
   iconName: 'Phone',
   defaultField: () => ({ type: 'phone', label: '手机号', placeholder: '138 0000 0000', required: false, width: 'half' }),
-  BuilderView: TextBuilderView,
   RendererView: TextRendererView,
   validate: validateTextual,
   serializeForExport: serializeSimple,
@@ -342,7 +310,6 @@ export const urlPlugin: FieldPlugin = {
   category: 'basic',
   iconName: 'Link2',
   defaultField: () => ({ type: 'url', label: '网址链接', placeholder: 'https://example.com', required: false, width: 'full' }),
-  BuilderView: TextBuilderView,
   RendererView: TextRendererView,
   validate: validateTextual,
   serializeForExport: serializeSimple,
@@ -354,7 +321,6 @@ export const numberPlugin: FieldPlugin = {
   category: 'basic',
   iconName: 'Hash',
   defaultField: () => ({ type: 'number', label: '数量', placeholder: '0', required: false, width: 'half' }),
-  BuilderView: TextBuilderView,
   RendererView: TextRendererView,
   validate: validateTextual,
   serializeForExport: serializeSimple,

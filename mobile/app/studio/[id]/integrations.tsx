@@ -8,14 +8,18 @@ import { useDevModeStore } from '@/stores/devModeStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { useToastStore } from '@/stores/toastStore';
 import { colors } from '@/theme/tokens';
-import { Choices, Input, report, StudioScreen, Toggle, ui, useStudio } from './_layout';
+import { Choices, Input, report, StudioScreen, Toggle, ui } from '@/components/StudioPrimitives';
+import { useStudio } from './_layout';
 
 const providers = [['wecom', '企业微信'], ['feishu', '飞书'], ['dingtalk', '钉钉']] as const;
-const retention = [['30', '30 天'], ['90', '90 天'], ['180', '180 天'], ['365', '365 天'], ['0', '永久']] as const;
-type Privacy = Omit<SecurityConfig, 'retentionDays'> & { retentionDays: SecurityConfig['retentionDays'] | 180; privacyPolicyVersion?: string };
+const retention = [[30, '30 天'], [90, '90 天'], [180, '180 天'], [365, '365 天'], [0, '永久']] as const;
 
 function DevLabel() {
-  return <Text style={[ui.muted, { color: colors.surface, backgroundColor: colors.obsidian, padding: 4, borderRadius: 4 }]}>DEV</Text>;
+  return (
+    <View style={{ backgroundColor: colors.obsidian, padding: 4, borderRadius: 4, borderCurve: 'continuous', alignSelf: 'flex-start', alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={[ui.muted, { color: colors.surface, includeFontPadding: false }]}>DEV</Text>
+    </View>
+  );
 }
 
 function columnName(index: number): string {
@@ -44,8 +48,7 @@ export default function IntegrationsScreen() {
   }, [devMode, id, refresh, Boolean(schema)]);
 
   if (!schema) return null;
-  const { integrations } = schema;
-  const security: Privacy = schema.security;
+  const { integrations, security } = schema;
   const notifications = integrations.notifications ?? {};
   const sheets = integrations.googleSheets;
   const stripe = integrations.stripe;
@@ -64,7 +67,7 @@ export default function IntegrationsScreen() {
   const setHook = (patch: Partial<WebhookConfig>) => editor.mutateSchema((draft) => {
     draft.integrations.webhooks = [{ ...hook, ...patch }, ...draft.integrations.webhooks.slice(1)];
   });
-  const setSecurity = (patch: Partial<Privacy>) => editor.mutateSchema((draft) => { Object.assign(draft.security, patch); });
+  const setSecurity = (patch: Partial<SecurityConfig>) => editor.mutateSchema((draft) => { Object.assign(draft.security, patch); });
   const run = async (task: () => Promise<unknown>) => {
     setBusy(true);
     try { await task(); } catch (error) { report(error); } finally { setBusy(false); }
@@ -96,8 +99,8 @@ export default function IntegrationsScreen() {
     <Text style={ui.body}>{security.e2eeEnabled ? '端到端加密已启用' : '端到端加密未启用'}</Text>
     {security.keyFingerprint && <Text style={ui.muted}>{security.keyFingerprint}</Text>}
     <Text style={ui.body}>数据保留期</Text>
-    <Choices options={retention} value={String(security.retentionDays) as (typeof retention)[number][0]}
-      onChange={(days) => setSecurity({ retentionDays: Number(days) as Privacy['retentionDays'] })} />
+    <Choices options={retention} value={security.retentionDays}
+      onChange={(retentionDays) => setSecurity({ retentionDays })} />
     <Toggle label="蜜罐反垃圾" value={security.honeypotEnabled} onChange={(honeypotEnabled) => setSecurity({ honeypotEnabled })} />
     <Input label="隐私政策版本" value={security.privacyPolicyVersion ?? fields.find((field) => field.type === 'consent')?.meta?.policyVersion ?? ''} onChangeText={(privacyPolicyVersion) =>
       editor.mutateSchema((draft) => {
@@ -108,7 +111,7 @@ export default function IntegrationsScreen() {
       })} />
   </CeramicCard>;
 
-  return <StudioScreen title="集成通知" action={<PillButton label={busy ? '处理中…' : '保存'} tone="primary" disabled={busy} onPress={() => void save()} />}>
+  return <StudioScreen title="集成通知" formId={id} action={<PillButton label={busy ? '处理中…' : '保存'} tone="primary" disabled={busy} onPress={() => void save()} />}>
     {devMode && view === 'outbox' && queue}
     {devMode && view === 'security' && privacy}
     <CeramicCard style={ui.card}><SectionHeader title="群机器人" />
@@ -125,9 +128,13 @@ export default function IntegrationsScreen() {
     <CeramicCard style={ui.card}><SectionHeader title="Google Sheets" />
       <Toggle label="启用" value={sheets.enabled} onChange={(enabled) => setSheets({ enabled })} />
       <Input label="Spreadsheet ID" autoCapitalize="none" value={sheets.spreadsheetId} onChangeText={(spreadsheetId) => setSheets({ spreadsheetId })} />
-      <View style={ui.wrap}>{fields.map((field, i) => <Text key={field.id} style={[ui.muted, { backgroundColor: colors.sapphireWash, borderRadius: 9, padding: 7 }]}>
-        {sheets.columnMap?.[field.id] || columnName(i)} · {field.label}
-      </Text>)}</View>
+      <View style={ui.wrap}>{fields.map((field, i) => (
+        <View key={field.id} style={{ backgroundColor: colors.sapphireWash, borderRadius: 9, borderCurve: 'continuous', padding: 7 }}>
+          <Text style={[ui.muted, { includeFontPadding: false }]}>
+            {sheets.columnMap?.[field.id] || columnName(i)} · {field.label}
+          </Text>
+        </View>
+      ))}</View>
     </CeramicCard>
     {devMode && <>
       <CeramicCard style={ui.card}><SectionHeader title="Webhook (HMAC-SHA256)" action={<DevLabel />} />

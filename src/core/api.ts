@@ -203,12 +203,6 @@ export const api = {
       { method: 'PUT', body: JSON.stringify({ data }) },
       { skipUnauthorizedEvent: true }
     ),
-  listSubmissions: async (id: string): Promise<SubmissionRecord[]> => {
-    const res = await request<SubmissionRecord[] | PaginatedSubmissionsResponse>(
-      `/api/forms/${encodeURIComponent(id)}/submissions`
-    );
-    return Array.isArray(res) ? res : res.items;
-  },
   listSubmissionsPaged: (
     id: string,
     query?: { page?: number; pageSize?: number; q?: string; status?: string; from?: string; to?: string }
@@ -297,16 +291,6 @@ export const api = {
 
   summarizeSubmissions: (formId: string) =>
     request<AiSubmissionInsights>(`/api/forms/${encodeURIComponent(formId)}/ai-insights`, { method: 'POST' }),
-
-  generateFormWithAI: (payload: AiFormRequest) =>
-    request<
-      AiFormMetadata & {
-        reply: string;
-        schema: FormSchema;
-        engine: string;
-        model?: string;
-      }
-    >('/api/ai/generate-form', { method: 'POST', body: JSON.stringify(payload) }),
 
   streamFormWithAI: async (
     payload: AiFormRequest,

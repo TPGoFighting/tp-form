@@ -8,11 +8,11 @@ export interface AgyModelDefinition {
 }
 
 export const ANTIGRAVITY_MODELS: readonly AgyModelDefinition[] = [
-  { id: 'gemini-4-neon-low', label: 'Gemini 4 Neon · 极速 (Antigravity)' },
-  { id: 'gemini-4-carbon-low', label: 'Gemini 4 Carbon · 均衡 (Antigravity)' },
-  { id: 'gemini-4-hydrogen-low', label: 'Gemini 4 Hydrogen · 深度 (Antigravity)' },
-  { id: 'claude-sonnet-5-5-low', label: 'Claude Sonnet 5.5 (Antigravity)' },
-  { id: 'claude-opus-5-5-low', label: 'Claude Opus 5.5 (Antigravity)' },
+  { id: 'gemini-4-neon-low', label: 'Gemini 4 Neon · 极速' },
+  { id: 'gemini-4-carbon-low', label: 'Gemini 4 Carbon · 均衡' },
+  { id: 'gemini-4-hydrogen-low', label: 'Gemini 4 Hydrogen · 深度' },
+  { id: 'claude-sonnet-5-5-low', label: 'Claude Sonnet 5.5' },
+  { id: 'claude-opus-5-5-low', label: 'Claude Opus 5.5' },
 ];
 
 const ANTIGRAVITY_MODEL_ID_SET = new Set(ANTIGRAVITY_MODELS.map((m) => m.id));
@@ -99,7 +99,7 @@ export function getQueueDepth(): number {
 
 export class AntigravityBusyError extends Error {
   constructor() {
-    super('Antigravity 队列已满，请稍后重试');
+    super('AI 助手队列已满，请稍后重试');
   }
 }
 
@@ -211,7 +211,7 @@ export async function runAntigravityStream(opts: {
   const agyBin = getAgyBin();
   const requestedModel = opts.model?.trim() || getDefaultAgyModel();
   if (!SAFE_MODEL_FLAG_PATTERN.test(requestedModel)) {
-    throw new Error(`非法的 Antigravity 模型标识: ${requestedModel}`);
+    throw new Error(`非法的 AI 助手模型标识: ${requestedModel}`);
   }
 
   const timeoutSec = Math.max(15, Math.min(300, Math.round(opts.timeoutSeconds ?? Number(process.env.AGY_TIMEOUT_SECONDS || 75))));
@@ -321,7 +321,7 @@ export async function runAntigravityStream(opts: {
         settled = true;
         cleanup();
         console.error(`[antigravity] spawn failed (${agyBin}, model=${requestedModel}): ${err.message}`);
-        reject(new Error(`无法启动 Antigravity (${agyBin}): ${err.message}`));
+        reject(new Error(`无法启动 AI 助手 (${agyBin}): ${err.message}`));
       });
 
       child.once('close', (code) => {
@@ -340,11 +340,11 @@ export async function runAntigravityStream(opts: {
         }
         if (timedOut) {
           console.error(`[antigravity] timed out after ${timeoutSec}s (model=${activeModel})`);
-          reject(new Error(`Antigravity 响应超时 (${timeoutSec}s)`));
+          reject(new Error(`AI 助手响应超时 (${timeoutSec}s)`));
           return;
         }
         if (resultStatus && resultStatus !== 'SUCCESS') {
-          const reason = resultError || `Antigravity 执行失败 (${resultStatus})`;
+          const reason = resultError || `AI 助手执行失败 (${resultStatus})`;
           console.error(`[antigravity] result status=${resultStatus} (model=${activeModel}): ${reason.slice(0, 200)}`);
           reject(new Error(reason));
           return;
@@ -352,14 +352,14 @@ export async function runAntigravityStream(opts: {
         if (code !== 0) {
           const tail = stderrTail.trim().slice(-240);
           console.error(`[antigravity] exit code=${code} (model=${activeModel}): ${(resultError || tail).slice(0, 240)}`);
-          reject(new Error(resultError || `Antigravity 异常退出 (${code}): ${tail}`));
+          reject(new Error(resultError || `AI 助手异常退出 (${code}): ${tail}`));
           return;
         }
 
         const finalText = accumulatedText || resultResponse || '';
         if (!finalText.trim()) {
           console.error(`[antigravity] empty response (model=${activeModel})`);
-          reject(new Error('Antigravity 未返回有效内容'));
+          reject(new Error('AI 助手未返回有效内容'));
           return;
         }
 

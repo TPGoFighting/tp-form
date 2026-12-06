@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ArrowLeft, ArrowUp, Check, ChevronDown, CircleDot, Square } from 'lucide-react-native';
-import { brandAiCopy } from '../lib/api';
 import { haptics } from '../lib/haptics';
 import type { FormSchema } from '../shared/schema';
 import { emptyAiThread, hasArtifactConflict, useAiStore, WORKSPACE_AI_THREAD, type AiArtifact } from '../stores/aiStore';
@@ -29,7 +28,7 @@ function ModelOptions() {
         <PillButton label="智能自动" selected={!ai.selectedModel} tone={!ai.selectedModel ? 'accent' : 'neutral'}
           onPress={() => { ai.setSelectedModel(''); void haptics.selection(); }} />
         {ai.models.map((model) => (
-          <PillButton key={model.id} label={brandAiCopy(model.label).replace(/\s+/g, ' ').trim().slice(0, 26) || '自选模型'}
+          <PillButton key={model.id} label={model.label.replace(/\s+/g, ' ').trim().slice(0, 26) || '自选模型'}
             selected={ai.selectedModel === model.id} tone={ai.selectedModel === model.id ? 'accent' : 'neutral'}
             onPress={() => { ai.setSelectedModel(model.id); void haptics.selection(); }} />
         ))}
@@ -69,7 +68,7 @@ function ArtifactContent({ artifact, tab }: { artifact: AiArtifact; tab: 'previe
       <>
         {schema.logicRules.length ? schema.logicRules.map((rule) => (
           <CeramicCard key={rule.id} style={styles.message}>
-            <Text style={styles.strong}>{brandAiCopy(rule.name)}</Text>
+            <Text style={styles.strong}>{rule.name}</Text>
             <Text style={styles.small}>{rule.conditions.length} 个条件 · {rule.actions.length} 个动作</Text>
           </CeramicCard>
         )) : <Text style={styles.small}>暂无条件规则</Text>}
@@ -78,13 +77,13 @@ function ArtifactContent({ artifact, tab }: { artifact: AiArtifact; tab: 'previe
   }
   return (
     <>
-      <Text style={typography.title}>{brandAiCopy(schema.title)}</Text>
+      <Text style={typography.title}>{schema.title}</Text>
       {schema.pages.map((page) => (
         <CeramicCard key={page.id} style={styles.message}>
-          <Text style={styles.strong}>{brandAiCopy(page.title)}</Text>
+          <Text style={styles.strong}>{page.title}</Text>
           {page.fields.filter((field) => devMode || field.type !== 'hidden').map((field) => (
             <View key={field.id} style={styles.previewField}>
-              <Text style={[typography.body, styles.flex]}>{brandAiCopy(field.label)}</Text>
+              <Text style={[typography.body, styles.flex]}>{field.label}</Text>
               <Text style={styles.small}>{fieldTypeLabel(field.type)}</Text>
             </View>
           ))}
@@ -162,7 +161,7 @@ export function AiAssistantSheet({ visible, onClose, formId, currentSchema, init
     <IconCircleButton label="返回 AI 助手" onPress={() => setPanel('chat')}><ArrowLeft size={18} color={colors.secondary} /></IconCircleButton>
   );
   const modelLabel = ai.models.find((model) => model.id === ai.selectedModel)?.label;
-  const selectedLabel = modelLabel ? brandAiCopy(modelLabel).slice(0, 16) : '智能自动';
+  const selectedLabel = modelLabel ? modelLabel.slice(0, 16) : '智能自动';
 
   return (
     <AppModalSheet visible={visible} onClose={onClose} scroll={panel !== 'chat'}
@@ -205,7 +204,7 @@ export function AiAssistantSheet({ visible, onClose, formId, currentSchema, init
           )}
           {thread.messages.map((message, index) => (
             <View key={index} style={[styles.bubble, message.role === 'user' ? styles.userBubble : styles.assistantBubble]}>
-              <Text selectable style={typography.body}>{brandAiCopy(message.content)}</Text>
+              <Text selectable style={typography.body}>{message.content}</Text>
             </View>
           ))}
           {matching && ai.steps.length > 0 && (
@@ -215,19 +214,19 @@ export function AiAssistantSheet({ visible, onClose, formId, currentSchema, init
                   {step.status === 'running' && busy ? <ActivityIndicator size="small" color={colors.sapphire} />
                     : step.status === 'done' ? <Check size={15} color={colors.published} /> : <CircleDot size={15} color={colors.muted} />}
                   <View style={styles.flex}>
-                    <Text style={styles.strong}>{brandAiCopy(step.label)}</Text>
-                    {step.detail && <Text style={styles.small}>{brandAiCopy(step.detail)}</Text>}
+                    <Text style={styles.strong}>{step.label}</Text>
+                    {step.detail && <Text style={styles.small}>{step.detail}</Text>}
                   </View>
                 </View>
               ))}
             </View>
           )}
-          {matching && ai.streamText.length > 0 && <Text selectable style={typography.body}>{brandAiCopy(ai.streamText)}</Text>}
+          {matching && ai.streamText.length > 0 && <Text selectable style={typography.body}>{ai.streamText}</Text>}
           {busy && matching && !ai.steps.length && !ai.streamText && <ActivityIndicator accessibilityLabel="正在生成" color={colors.sapphire} />}
-          {(matching || artifact) && ai.error && <Text accessibilityRole="alert" style={styles.error}>{brandAiCopy(ai.error)}</Text>}
+          {(matching || artifact) && ai.error && <Text accessibilityRole="alert" style={styles.error}>{ai.error}</Text>}
           {artifact && (
             <CeramicCard style={styles.artifact}>
-              <Text style={styles.strong}>{brandAiCopy(artifact.result.schema.title)}</Text>
+              <Text style={styles.strong}>{artifact.result.schema.title}</Text>
               <View style={styles.pills}>
                 <Text style={styles.diff}>+{artifact.diff.addedFields} 字段</Text>
                 <Text style={styles.diff}>~{artifact.diff.changedPages} 页</Text>

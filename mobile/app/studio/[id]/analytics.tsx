@@ -9,7 +9,8 @@ import { summarizeChoiceField, summarizeNpsField, summarizeRatingField } from '@
 import { useDevModeStore } from '@/stores/devModeStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { colors } from '@/theme/tokens';
-import { Choices, report, StudioScreen, ui, useStudio } from './_layout';
+import { Choices, report, StudioScreen, ui } from '@/components/StudioPrimitives';
+import { useStudio } from './_layout';
 
 const percent = (value: number) => `${Math.round(value * 10) / 10}%`;
 function formatDuration(ms: number) {
@@ -122,7 +123,7 @@ export default function AnalyticsScreen() {
   const trend = data?.dailyTrend ?? [];
   const tiles = data ? [['访问', data.views], ['开始', data.starts], ['提交', data.completions], ['完成率', percent(data.completionRate)], ['平均耗时', formatDuration(data.avgDurationMs)]] : [];
 
-  return <StudioScreen title="数据洞察" action={<PillButton label="刷新" onPress={() => setRefresh((value) => value + 1)} />}>
+  return <StudioScreen title="数据洞察" formId={id} action={<PillButton label="刷新" onPress={() => setRefresh((value) => value + 1)} />}>
     <Choices value={range} options={[[ '7d', '7 天'], ['30d', '30 天'], ['all', '全部']]} onChange={setRange} />
     <CeramicCard style={ui.card}>
       <View style={ui.row}><View style={styles.insightBadge}><Sparkles size={17} color={colors.sapphire} /></View>

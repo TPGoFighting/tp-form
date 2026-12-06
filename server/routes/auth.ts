@@ -1,41 +1,22 @@
-import { Router, type RequestHandler } from 'express';
+import { Router } from 'express';
 import { randomUUID } from 'node:crypto';
 import type { AuthUser } from '../../src/shared/schema.ts';
-import { db, LEGACY_WORKSPACE_ID } from '../db.ts';
-import { getClientIp, TokenBucketLimiter } from '../ratelimit.ts';
+import { db, LEGACY_WORKSPACE_ID, withTransaction } from '../db.ts';
+import { createRateLimitMiddleware, TokenBucketLimiter } from '../ratelimit.ts';
 import {
   clearSessionCookie,
   createUserSession,
+  EMAIL_PATTERN,
   getSessionFromRequest,
   hashPassword,
   setSessionCookie,
   toAuthUser,
   verifyPassword,
-  type RequestAuth,
 } from '../security.ts';
-
-// Express exposes this namespace even when pnpm keeps its core types transitive.
-declare global {
-  namespace Express {
-    interface Request {
-      auth?: RequestAuth;
-    }
-  }
-}
 
 const router = Router();
 const limiter = new TokenBucketLimiter(12, 0.2);
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-const limitAuthAttempts: RequestHandler = (req, res, next) => {
-  const rate = limiter.consume(getClientIp(req));
-  if (!rate.allowed) {
-    res.setHeader('Retry-After', String(rate.retryAfterSec));
-    res.status(429).json({ error: '操作过于频繁，请稍后再试' });
-    return;
-  }
-  next();
-};
+const limitAuthAttempts = createRateLimitMiddleware(limiter);
 
 function hasAnyUser(): boolean {
   return Boolean(db.prepare('SELECT 1 FROM users LIMIT 1').get());
@@ -66,7 +47,7 @@ router.post('/auth/register', limitAuthAttempts, (req, res) => {
   const { email: rawEmail, password, name: rawName, workspaceName: rawWorkspaceName } = req.body ?? {};
   const email = normalizeEmail(rawEmail);
   const name = typeof rawName === 'string' ? rawName.trim() : '';
-  if (!emailPattern.test(email) || typeof password !== 'string' || password.length < 6 || !name) {
+  if (!EMAIL_PATTERN.test(email) || typeof password !== 'string' || password.length < 6 || !name) {
     return res.status(400).json({ error: '请输入有效的邮箱、姓名和至少 6 位密码' });
   }
 
@@ -82,13 +63,11 @@ router.post('/auth/register', limitAuthAttempts, (req, res) => {
     createdAt: new Date().toISOString(),
   };
 
-  let claimedLegacyForms = 0;
-  let token: string;
-  db.exec('BEGIN IMMEDIATE');
-  try {
+  // Kept at 0 for backward-compatible register response shape; new accounts start empty.
+  const claimedLegacyForms = 0;
+  const token = withTransaction(() => {
     if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(email)) {
-      db.exec('ROLLBACK');
-      return res.status(409).json({ error: '该邮箱已注册' });
+      return null;
     }
 
     db.prepare('INSERT INTO workspaces (id, name, created_at) VALUES (?, ?, ?)').run(
@@ -98,11 +77,10 @@ router.post('/auth/register', limitAuthAttempts, (req, res) => {
       'INSERT INTO users (id, email, name, password_hash, role, workspace_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
     ).run(user.id, email, name, hashPassword(password), user.role, workspaceId, user.createdAt);
 
-    ({ token } = createUserSession(user.id, workspaceId));
-    db.exec('COMMIT');
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
+    return createUserSession(user.id, workspaceId).token;
+  });
+  if (!token) {
+    return res.status(409).json({ error: '该邮箱已注册' });
   }
 
   setSessionCookie(res, req, token);
@@ -113,7 +91,7 @@ router.post('/auth/register', limitAuthAttempts, (req, res) => {
 router.post('/auth/login', limitAuthAttempts, (req, res) => {
   const { email: rawEmail, password } = req.body ?? {};
   const email = normalizeEmail(rawEmail);
-  const row = emailPattern.test(email) && typeof password === 'string' && password.length >= 6
+  const row = EMAIL_PATTERN.test(email) && typeof password === 'string' && password.length >= 6
     ? db.prepare(
       `SELECT u.id, u.email, u.name, u.role, u.workspace_id AS workspaceId, w.name AS workspaceName,
               u.created_at AS createdAt, u.password_hash

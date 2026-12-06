@@ -1,17 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { CreditCard, Eraser, FileText, Loader2, ShieldCheck, Upload, X } from 'lucide-react';
-import type { BuilderPluginProps, FieldPlugin, RendererPluginProps } from '../registry.ts';
+import { CreditCard, Eraser, FileText, Loader2, Upload, X } from 'lucide-react';
+import type { FieldPlugin, RendererPluginProps } from '../registry.ts';
 import { getRadiusClass } from '../registry.ts';
 import { api } from '../api.ts';
 import type { UploadedFileRef } from '../../shared/schema.ts';
 import { SPRING_SNAPPY, isDarkHex } from '../../components/ui/motion.ts';
-
-type ExtendedRendererProps = RendererPluginProps & {
-  formId?: string;
-  previewMode?: boolean;
-  allValues?: Record<string, unknown>;
-};
 
 function matchesAcceptPattern(file: File, acceptedTypes?: string): boolean {
   if (!acceptedTypes?.trim()) return true;
@@ -37,14 +31,6 @@ function formatFileSize(bytes?: number): string {
 }
 
 // 1. Date
-function DateBuilderView() {
-  return (
-    <div className="flex h-9 items-center rounded-md border border-[#E4E4E7] bg-[#FAFAFA] px-3 font-mono text-xs text-[#A1A1AA]">
-      YYYY / MM / DD
-    </div>
-  );
-}
-
 function DateRendererView({ field, value, error, theme, onChange, onBlur }: RendererPluginProps) {
   const darkSurface = isDarkHex(theme.surfaceColor);
   const borderClass = error
@@ -73,14 +59,6 @@ function DateRendererView({ field, value, error, theme, onChange, onBlur }: Rend
 }
 
 // 1b. Time
-function TimeBuilderView() {
-  return (
-    <div className="flex h-9 items-center rounded-md border border-[#E4E4E7] bg-[#FAFAFA] px-3 font-mono text-xs text-[#A1A1AA]">
-      HH : MM
-    </div>
-  );
-}
-
 function TimeRendererView({ field, value, error, theme, onChange, onBlur }: RendererPluginProps) {
   const darkSurface = isDarkHex(theme.surfaceColor);
   const borderClass = error
@@ -109,47 +87,17 @@ function TimeRendererView({ field, value, error, theme, onChange, onBlur }: Rend
 }
 
 // 2. Real File Upload
-function FileBuilderView({ field }: BuilderPluginProps) {
-  return (
-    <div className="flex items-center justify-center gap-2 rounded-md border border-dashed border-[#D4D4D8] bg-[#FAFAFA] py-4 text-xs text-[#52525B]">
-      <Upload className="h-4 w-4" />
-      <span>上传文件 · ≤ {field.meta?.maxFileSizeMB ?? 5} MB</span>
-    </div>
-  );
-}
-
-function FileRendererView({ field, value, error, theme, formId, previewMode, onChange }: ExtendedRendererProps) {
+function FileRendererView({ field, value, error, theme, formId, previewMode, onChange }: RendererPluginProps) {
   const fileVal = value as UploadedFileRef | undefined;
   const maxMB = field.meta?.maxFileSizeMB ?? 5;
   const acceptedTypes = field.meta?.acceptedTypes?.trim() || undefined;
   const darkSurface = isDarkHex(theme.surfaceColor);
   const radius = getRadiusClass(theme.borderRadius);
 
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
-
-  const resolveUploadContext = () => {
-    const ancestorFormId = containerRef.current?.closest('[data-form-id]')?.getAttribute('data-form-id') || undefined;
-    const ancestorPreview =
-      containerRef.current?.closest('[data-preview="1"], [data-preview-mode="true"]') !== null;
-    let routeFormId: string | undefined;
-    if (typeof window !== 'undefined' && typeof window.location?.pathname === 'string') {
-      const m = window.location.pathname.match(/^\/f\/([^/?#]+)/);
-      if (m?.[1]) {
-        try {
-          routeFormId = decodeURIComponent(m[1]);
-        } catch {
-          routeFormId = m[1];
-        }
-      }
-    }
-    const resolvedFormId = formId || ancestorFormId || routeFormId;
-    const isPreview = Boolean(previewMode || ancestorPreview || !resolvedFormId);
-    return { resolvedFormId, isPreview };
-  };
 
   const processFile = async (file: File) => {
     setUploadError(null);
@@ -162,15 +110,14 @@ function FileRendererView({ field, value, error, theme, formId, previewMode, onC
       return;
     }
 
-    const { resolvedFormId, isPreview } = resolveUploadContext();
-    if (isPreview || !resolvedFormId) {
+    if (previewMode || !formId) {
       onChange({ name: file.name, size: file.size, type: file.type || 'application/octet-stream' });
       return;
     }
 
     setUploading(true);
     try {
-      const uploaded = await api.uploadFile(resolvedFormId, file);
+      const uploaded = await api.uploadFile(formId, file);
       onChange(uploaded);
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : '文件上传失败，请重试');
@@ -211,7 +158,7 @@ function FileRendererView({ field, value, error, theme, formId, previewMode, onC
         : 'rgba(191,211,238,0.95)';
 
   return (
-    <div ref={containerRef} className="space-y-1.5">
+    <div className="space-y-1.5">
       <label
         onDragOver={(e) => {
           e.preventDefault();
@@ -294,14 +241,6 @@ function FileRendererView({ field, value, error, theme, formId, previewMode, onC
 // 3. Electronic Signature Canvas (responsive DPR + high-contrast white pad + redraw)
 const SIGNATURE_CSS_HEIGHT = 130;
 const SIGNATURE_INK = '#0F172A';
-
-function SignatureBuilderView() {
-  return (
-    <div className="flex h-20 items-center justify-center rounded-md border border-dashed border-[#CBD5E1] bg-[#F8FAFC] text-xs text-[#5B6678]">
-      手写签名
-    </div>
-  );
-}
 
 function SignatureRendererView({ field, value, error, theme, onChange }: RendererPluginProps) {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
@@ -492,21 +431,6 @@ function SignatureRendererView({ field, value, error, theme, onChange }: Rendere
 }
 
 // 4. GDPR Consent
-function ConsentBuilderView({ field, onUpdateField }: BuilderPluginProps) {
-  return (
-    <div className="flex items-start gap-2.5 rounded-md border border-[#E2E6EC] bg-[#F8FAFC] p-3" onClick={(e) => e.stopPropagation()}>
-      <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
-      <input
-        type="text"
-        value={field.meta?.consentText ?? ''}
-        onChange={(e) => onUpdateField({ meta: { ...field.meta, consentText: e.target.value } })}
-        aria-label="隐私同意文案"
-        className="w-full bg-transparent text-base text-[#09090B] focus:outline-none sm:text-xs"
-      />
-    </div>
-  );
-}
-
 function ConsentRendererView({ field, value, error, theme, onChange }: RendererPluginProps) {
   const val = value as { accepted?: boolean } | undefined;
   const accepted = Boolean(val?.accepted);
@@ -551,26 +475,7 @@ function ConsentRendererView({ field, value, error, theme, onChange }: RendererP
 }
 
 // 5. Demo Payment Checkout Block
-function PaymentBuilderView({ field }: BuilderPluginProps) {
-  return (
-    <div className="flex items-center justify-between gap-2 rounded-md border border-[#E4E4E7] bg-[#FAFAFA] px-3.5 py-3">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <CreditCard className="h-4 w-4 shrink-0 text-[#0A0A0A]" />
-        <span className="truncate text-sm font-medium text-[#09090B]">
-          {field.meta?.productName ?? '商品/服务结算'}
-        </span>
-        <span className="shrink-0 rounded bg-[#FEF3C7] px-1.5 py-0.5 text-[10px] font-medium text-[#92400E]">
-          演示
-        </span>
-      </div>
-      <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-[#09090B]">
-        {field.meta?.currency ?? 'CNY'} {field.meta?.amountFieldId ? `{${field.meta.amountFieldId}}` : (field.meta?.price ?? 99)}
-      </span>
-    </div>
-  );
-}
-
-function PaymentRendererView({ field, value, error, theme, allValues, onChange }: ExtendedRendererProps) {
+function PaymentRendererView({ field, value, error, theme, onChange }: RendererPluginProps) {
   const [cardNum, setCardNum] = useState('4242 4242 4242 4242');
   const [exp, setExp] = useState('12/28');
   const [cvc, setCvc] = useState('424');
@@ -579,13 +484,7 @@ function PaymentRendererView({ field, value, error, theme, allValues, onChange }
 
   const paidObj = value as { paid?: boolean; last4?: string; intentId?: string; amount?: number } | undefined;
   const currency = field.meta?.currency ?? 'CNY';
-
-  const linkedRaw = field.meta?.amountFieldId ? allValues?.[field.meta.amountFieldId] : undefined;
-  const linkedNum = linkedRaw !== undefined && linkedRaw !== null && linkedRaw !== '' ? Number(linkedRaw) : Number.NaN;
-  const displayAmount =
-    Number.isFinite(linkedNum) && linkedNum >= 0
-      ? Math.round(linkedNum * 100) / 100
-      : (field.meta?.price ?? 99);
+  const displayAmount = field.meta?.price ?? 99;
 
   const confirmToken = () => {
     const cleanDigits = cardNum.replace(/\D/g, '');
@@ -740,19 +639,6 @@ function PaymentRendererView({ field, value, error, theme, allValues, onChange }
 }
 
 // 6. Heading
-function HeadingBuilderView({ field, onUpdateField }: BuilderPluginProps) {
-  return (
-    <input
-      type="text"
-      value={field.meta?.subtitle ?? ''}
-      onClick={(e) => e.stopPropagation()}
-      onChange={(e) => onUpdateField({ meta: { ...field.meta, subtitle: e.target.value } })}
-      placeholder="副标题"
-      className="w-full bg-transparent text-xs text-[#5B6678] focus:outline-none"
-    />
-  );
-}
-
 function HeadingRendererView({ field, theme }: RendererPluginProps) {
   const darkSurface = isDarkHex(theme.surfaceColor);
   return (
@@ -769,7 +655,6 @@ export const datePlugin: FieldPlugin = {
   category: 'advanced',
   iconName: 'Calendar',
   defaultField: () => ({ type: 'date', label: '日期', required: false, width: 'half' }),
-  BuilderView: DateBuilderView,
   RendererView: DateRendererView,
   validate: (val, field, req) => (req && !val ? `请选择「${field.label}」` : null),
   serializeForExport: (val) => (val ? String(val) : ''),
@@ -781,7 +666,6 @@ export const timePlugin: FieldPlugin = {
   category: 'advanced',
   iconName: 'Clock',
   defaultField: () => ({ type: 'time', label: '时间', required: false, width: 'half' }),
-  BuilderView: TimeBuilderView,
   RendererView: TimeRendererView,
   validate: (val, field, req) => {
     const str = val === undefined || val === null ? '' : String(val).trim();
@@ -800,7 +684,6 @@ export const filePlugin: FieldPlugin = {
   category: 'advanced',
   iconName: 'Upload',
   defaultField: () => ({ type: 'file', label: '附件材料', required: false, width: 'full', meta: { maxFileSizeMB: 5 } }),
-  BuilderView: FileBuilderView,
   RendererView: FileRendererView,
   validate: (val, field, req) => {
     const f = val as { name?: string } | undefined;
@@ -819,7 +702,6 @@ export const signaturePlugin: FieldPlugin = {
   category: 'advanced',
   iconName: 'PenTool',
   defaultField: () => ({ type: 'signature', label: '手写签名', required: true, width: 'full' }),
-  BuilderView: SignatureBuilderView,
   RendererView: SignatureRendererView,
   validate: (val, field, req) => (req && !val ? `请完成「${field.label}」` : null),
   serializeForExport: (val) => (val ? '[Signature PNG]' : ''),
@@ -837,7 +719,6 @@ export const consentPlugin: FieldPlugin = {
     width: 'full',
     meta: { consentText: '我同意按隐私政策收集并处理本表单数据', policyVersion: 'v1.0' },
   }),
-  BuilderView: ConsentBuilderView,
   RendererView: ConsentRendererView,
   validate: (val, field, req) => {
     const obj = val as { accepted?: boolean } | undefined;
@@ -861,7 +742,6 @@ export const paymentPlugin: FieldPlugin = {
     width: 'full',
     meta: { productName: '咨询服务定金', price: 199, currency: 'CNY', demoMode: true },
   }),
-  BuilderView: PaymentBuilderView,
   RendererView: PaymentRendererView,
   validate: (val, field, req) => {
     const obj = val as { paid?: boolean } | undefined;
@@ -881,7 +761,6 @@ export const headingPlugin: FieldPlugin = {
   category: 'advanced',
   iconName: 'Heading',
   defaultField: () => ({ type: 'heading', label: '章节标题', required: false, width: 'full', meta: { subtitle: '' } }),
-  BuilderView: HeadingBuilderView,
   RendererView: HeadingRendererView,
   validate: () => null,
   serializeForExport: () => '',

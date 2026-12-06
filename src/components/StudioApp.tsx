@@ -16,7 +16,7 @@ import { FormRenderer } from './FormRenderer.tsx';
 import { FeedbackWidget } from './FeedbackWidget.tsx';
 import { FloatingAiOrbButton, type AgentOrbState } from './ai/AgentOrb.tsx';
 import { StudioSkeleton, TooltipProvider } from './ui/Primitives.tsx';
-import { EASE_OUT_EXPO, SPRING_SNAPPY } from './ui/motion.ts';
+import { EASE_OUT_EXPO, SPRING_SNAPPY, isFrostedTheme } from './ui/motion.ts';
 
 const WorkspaceDashboard = lazy(() =>
   import('./workspace/WorkspaceDashboard.tsx').then((m) => ({ default: m.WorkspaceDashboard }))
@@ -237,7 +237,7 @@ function StudioShell({ formId }: { formId: string }) {
     }
   };
 
-  const isFrostedPreview = form.theme.presetId === 'tp-frosted' || form.theme.presetId === 'glacial-mist';
+  const isFrostedPreview = isFrostedTheme(form.theme);
   const previewSurfaceStyle = {
     backgroundColor: form.theme.backgroundColor,
     ...(isFrostedPreview ? { backgroundImage: FROSTED_STAGE_GRADIENT } : {}),

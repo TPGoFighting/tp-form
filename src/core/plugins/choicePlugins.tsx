@@ -1,14 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Plus, Star, X } from 'lucide-react';
-import type { BuilderPluginProps, FieldPlugin, RendererPluginProps } from '../registry.ts';
+import { Star } from 'lucide-react';
+import type { FieldPlugin, RendererPluginProps } from '../registry.ts';
 import { getRadiusClass } from '../registry.ts';
 import type { FormField } from '../../shared/schema.ts';
 import { SPRING_SNAPPY, isDarkHex } from '../../components/ui/motion.ts';
-
-type ChoiceRendererProps = RendererPluginProps & {
-  optionCounts?: Record<string, number>;
-};
 
 const OTHER_LABEL = '其他';
 const OTHER_PREFIX = '其他：';
@@ -31,62 +27,6 @@ function getQuotaInfo(field: FormField, option: string, optionCounts?: Record<st
   return { quota, remaining, soldOut: remaining === 0 };
 }
 
-function OptionsBuilderView({ field, onUpdateField }: BuilderPluginProps) {
-  const options = field.options ?? ['选项 1', '选项 2'];
-
-  const updateOption = (idx: number, val: string) => {
-    const next = [...options];
-    next[idx] = val;
-    onUpdateField({ options: next });
-  };
-
-  const addOption = () => {
-    onUpdateField({ options: [...options, `选项 ${options.length + 1}`] });
-  };
-
-  const removeOption = (idx: number) => {
-    if (options.length <= 1) return;
-    onUpdateField({ options: options.filter((_, i) => i !== idx) });
-  };
-
-  return (
-    <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
-      {options.map((opt, idx) => (
-        <div key={idx} className="flex items-center gap-2">
-          <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-[#D4D4D8] text-[10px] text-[#71717A]">
-            {field.type === 'checkbox' ? '□' : field.type === 'select' ? idx + 1 : '○'}
-          </span>
-          <input
-            type="text"
-            value={opt}
-            onChange={(e) => updateOption(idx, e.target.value)}
-            aria-label={`选项 ${idx + 1}`}
-            className="flex-1 rounded border border-transparent bg-[#FAFAFA] px-2.5 py-1.5 text-sm text-[#09090B] focus:border-[#0A0A0A] focus:bg-white focus:outline-none"
-          />
-          {options.length > 1 && (
-            <button
-              type="button"
-              onClick={() => removeOption(idx)}
-              aria-label={`删除选项 ${opt}`}
-              className="rounded p-1 text-[#94A3B8] hover:bg-[#FEE2E2] hover:text-[#DC2626]"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
-      ))}
-      <button
-        type="button"
-        onClick={addOption}
-        className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-[#09090B] hover:bg-[#F4F4F5]"
-      >
-        <Plus className="h-3.5 w-3.5" />
-        添加选项
-      </button>
-    </div>
-  );
-}
-
 function ChoiceRendererView({
   field,
   value,
@@ -97,7 +37,7 @@ function ChoiceRendererView({
   optionCounts,
   onChange,
   onBlur,
-}: ChoiceRendererProps) {
+}: RendererPluginProps) {
   const options = field.options ?? [];
   const allowOther = Boolean(field.meta?.allowOther);
   const radius = getRadiusClass(theme.borderRadius);
@@ -108,38 +48,8 @@ function ChoiceRendererView({
       ? 'rgba(147,197,253,0.22)'
       : 'rgba(191,211,238,0.85)';
   const inputStyle = { accentColor: theme.accentColor, colorScheme: darkSurface ? 'dark' : 'light' };
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const selectRef = useRef<HTMLSelectElement | null>(null);
   const otherInputRef = useRef<HTMLInputElement | null>(null);
   const [otherDraft, setOtherDraft] = useState('');
-  const [domOptionCounts, setDomOptionCounts] = useState<Record<string, number> | undefined>(undefined);
-
-  const hasQuotas = Boolean(field.meta?.optionQuotas && Object.keys(field.meta.optionQuotas).length > 0);
-  useEffect(() => {
-    if (optionCounts !== undefined || !hasQuotas) return;
-    const node = containerRef.current ?? selectRef.current;
-    const host = node?.closest('[data-option-counts]');
-    const read = () => {
-      const raw = host?.getAttribute('data-option-counts');
-      if (!raw) {
-        setDomOptionCounts(undefined);
-        return;
-      }
-      try {
-        const parsed = JSON.parse(raw) as Record<string, number>;
-        if (parsed && typeof parsed === 'object') setDomOptionCounts(parsed);
-      } catch {
-        // ignore malformed dataset attribute
-      }
-    };
-    read();
-    if (!host || typeof MutationObserver === 'undefined') return;
-    const mo = new MutationObserver(read);
-    mo.observe(host, { attributes: true, attributeFilter: ['data-option-counts'] });
-    return () => mo.disconnect();
-  }, [optionCounts, hasQuotas, field.id]);
-
-  const effectiveOptionCounts = optionCounts ?? domOptionCounts;
 
   const keyHint = (index: number) =>
     showKeyHints &&
@@ -155,7 +65,7 @@ function ChoiceRendererView({
     );
 
   const renderQuotaBadge = (opt: string) => {
-    const info = getQuotaInfo(field, opt, effectiveOptionCounts);
+    const info = getQuotaInfo(field, opt, optionCounts);
     if (!info) return null;
     return (
       <span
@@ -178,7 +88,6 @@ function ChoiceRendererView({
     const current = String(value ?? '');
     return (
       <select
-        ref={selectRef}
         id={`field_${field.id}`}
         value={current}
         aria-invalid={Boolean(error)}
@@ -200,7 +109,7 @@ function ChoiceRendererView({
       >
         <option value="">{field.placeholder?.trim() || '请选择...'}</option>
         {options.map((opt, idx) => {
-          const info = getQuotaInfo(field, opt, effectiveOptionCounts);
+          const info = getQuotaInfo(field, opt, optionCounts);
           const disabled = Boolean(info?.soldOut && current !== opt);
           const suffix = info ? (info.soldOut ? '（已满）' : `（剩 ${info.remaining}）`) : '';
           return (
@@ -245,7 +154,6 @@ function ChoiceRendererView({
 
     return (
       <div
-        ref={containerRef}
         className="space-y-2"
         role="group"
         aria-labelledby={`label_${field.id}`}
@@ -254,7 +162,7 @@ function ChoiceRendererView({
       >
         {options.map((opt, idx) => {
           const checked = selected.includes(opt);
-          const quota = getQuotaInfo(field, opt, effectiveOptionCounts);
+          const quota = getQuotaInfo(field, opt, optionCounts);
           const disabled = Boolean(quota?.soldOut && !checked);
           const hasHint = Boolean(showKeyHints && idx < 26);
           return (
@@ -351,7 +259,6 @@ function ChoiceRendererView({
 
   return (
     <div
-      ref={containerRef}
       className="space-y-2"
       role="radiogroup"
       aria-labelledby={`label_${field.id}`}
@@ -457,17 +364,6 @@ function ChoiceRendererView({
   );
 }
 
-function RatingBuilderView({ field }: BuilderPluginProps) {
-  const max = field.meta?.maxRating ?? 5;
-  return (
-    <div className="flex flex-wrap items-center gap-1.5 py-1">
-      {Array.from({ length: max }).map((_, idx) => (
-        <Star key={idx} className="h-5 w-5 text-[#CBD5E1]" />
-      ))}
-    </div>
-  );
-}
-
 function RatingRendererView({ field, value, error, required, theme, onChange }: RendererPluginProps) {
   const max = field.meta?.maxRating ?? 5;
   const current = Number(value ?? 0);
@@ -515,27 +411,6 @@ function RatingRendererView({ field, value, error, required, theme, onChange }: 
           </motion.button>
         );
       })}
-    </div>
-  );
-}
-
-function NpsBuilderView() {
-  return (
-    <div className="space-y-1.5 py-1">
-      <div className="grid grid-cols-11 gap-1">
-        {Array.from({ length: 11 }, (_, score) => (
-          <div
-            key={score}
-            className="flex h-7 items-center justify-center rounded border border-[#E4E4E7] bg-[#FAFAFA] font-mono text-[11px] tabular-nums text-[#71717A]"
-          >
-            {score}
-          </div>
-        ))}
-      </div>
-      <div className="flex justify-between text-[11px] text-[#71717A]">
-        <span>不可能</span>
-        <span>非常愿意</span>
-      </div>
     </div>
   );
 }
@@ -601,7 +476,6 @@ export const radioPlugin: FieldPlugin = {
   category: 'choice',
   iconName: 'CircleDot',
   defaultField: () => ({ type: 'radio', label: '单项选择', required: false, width: 'full', options: ['选项 A', '选项 B', '选项 C'] }),
-  BuilderView: OptionsBuilderView,
   RendererView: ChoiceRendererView,
   validate: (val, field, req) => {
     const str = typeof val === 'string' ? val.trim() : '';
@@ -620,7 +494,6 @@ export const checkboxPlugin: FieldPlugin = {
   category: 'choice',
   iconName: 'CheckSquare',
   defaultField: () => ({ type: 'checkbox', label: '多项选择', required: false, width: 'full', options: ['选项 1', '选项 2', '选项 3'] }),
-  BuilderView: OptionsBuilderView,
   RendererView: ChoiceRendererView,
   validate: (val, field, req) => {
     const selected = Array.isArray(val)
@@ -649,7 +522,6 @@ export const selectPlugin: FieldPlugin = {
   category: 'choice',
   iconName: 'ChevronDownSquare',
   defaultField: () => ({ type: 'select', label: '下拉选择', placeholder: '请选择...', required: false, width: 'full', options: ['选项一', '选项二'] }),
-  BuilderView: OptionsBuilderView,
   RendererView: ChoiceRendererView,
   validate: (val, field, req) => (req && !val ? `请选择「${field.label}」` : null),
   serializeForExport: (val) => (val ? String(val) : ''),
@@ -661,7 +533,6 @@ export const ratingPlugin: FieldPlugin = {
   category: 'choice',
   iconName: 'Star',
   defaultField: () => ({ type: 'rating', label: '满意度评分', required: false, width: 'full', meta: { maxRating: 5 } }),
-  BuilderView: RatingBuilderView,
   RendererView: RatingRendererView,
   validate: (val, field, req) => (req && (!val || Number(val) < 1) ? `请完成「${field.label}」` : null),
   serializeForExport: (val) => (val ? String(val) : ''),
@@ -673,7 +544,6 @@ export const npsPlugin: FieldPlugin = {
   category: 'choice',
   iconName: 'Gauge',
   defaultField: () => ({ type: 'nps', label: '您向朋友或同事推荐我们的意愿有多大？', required: false, width: 'full' }),
-  BuilderView: NpsBuilderView,
   RendererView: NpsRendererView,
   validate: (val, field, req) => {
     const empty = val === undefined || val === null || val === '';

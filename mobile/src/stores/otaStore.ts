@@ -8,7 +8,7 @@ import {
   getOtaInfo,
   reloadIntoUpdate,
 } from '@/lib/ota';
-import { DEFAULT_API_URL, useDevModeStore } from '@/stores/devModeStore';
+import { resolveApiBase } from '@/stores/devModeStore';
 
 export type OtaStatus = 'idle' | 'checking' | 'downloading' | 'ready' | 'latest' | 'native' | 'error';
 
@@ -42,7 +42,7 @@ export const useOtaStore = create<OtaState>((set, get) => ({
 
     const run = (async (): Promise<OtaStatus> => {
       const info = getOtaInfo();
-      const apiBase = useDevModeStore.getState().customApiUrl.trim() || DEFAULT_API_URL;
+      const apiBase = resolveApiBase();
       if (!silent) set({ status: 'checking' });
 
       try {

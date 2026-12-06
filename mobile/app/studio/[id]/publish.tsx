@@ -16,7 +16,8 @@ import { resolveApiBase, useDevModeStore } from '@/stores/devModeStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { useToastStore } from '@/stores/toastStore';
 import { colors, hairlineWidth } from '@/theme/tokens';
-import { Choices, Input, report, StudioScreen, ui, useStudio } from './_layout';
+import { Choices, Input, report, StudioScreen, ui } from '@/components/StudioPrimitives';
+import { useStudio } from './_layout';
 
 export default function PublishScreen() {
   const { id } = useStudio();
@@ -94,7 +95,7 @@ export default function PublishScreen() {
   const trackedUrl = new URL(publicUrl);
   for (const [key, value] of Object.entries(params)) if (value.trim()) trackedUrl.searchParams.set('utm_' + key, value.trim());
 
-  return <StudioScreen title="发布" action={
+  return <StudioScreen title="发布" formId={id} action={
     <PillButton label={busy || editor.publishing ? '处理中…' : publish ? `发布 v${Math.max(schema.version, (schema.publishedVersion ?? 0) + 1)}` : '同步'}
       tone="primary" disabled={busy || editor.publishing} onPress={() => void sync()} />
   }>

@@ -3,10 +3,12 @@ import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Text, View } from 'react-native';
+import { Choices, Input, report, StudioScreen, ui } from '@/components/StudioPrimitives';
 import { AppModalSheet, CeramicCard, PillButton, PressScale, StatusBadge } from '@/components/UiPrimitives';
 import { SignaturePad } from '@/components/SignaturePad';
 import { api, apiAssetUrl } from '@/lib/api';
 import { brandImages } from '@/lib/assets';
+import { decryptSubmissionPayload } from '@/shared/crypto';
 import { formatFieldValueForPiping } from '@/shared/piping';
 import { matchesSubmissionSearch } from '@/shared/submissionAnalytics';
 import type { EncryptedEnvelope, SubmissionRecord, SubmissionStatus, UploadedFileRef } from '@/shared/schema';
@@ -14,23 +16,12 @@ import { useDevModeStore } from '@/stores/devModeStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { useToastStore } from '@/stores/toastStore';
 import { colors } from '@/theme/tokens';
-import { Choices, Input, report, StudioScreen, ui, useStudio } from './_layout';
+import { useStudio } from './_layout';
 
 const statuses = [['new', '新提交'], ['pending', '审核中'], ['approved', '已通过'], ['rejected', '已拒绝']] as const;
 const filters = [['all', '全部'], ...statuses] as const;
 const statusLabel = (status: SubmissionStatus = 'new') => statuses.find(([value]) => value === status)?.[1];
 const statusTone = { new: 'draft', pending: 'paused', approved: 'published', rejected: 'danger' } as const;
-
-async function decryptSubmissionPayload(envelope: EncryptedEnvelope, privateKey: JsonWebKey): Promise<Record<string, unknown>> {
-  if (envelope.alg !== 'RSA-OAEP+AES-256-GCM') throw new Error('不支持的加密格式');
-  const decode = (value: string) => Uint8Array.from(atob(value), (character) => character.charCodeAt(0));
-  const subtle = globalThis.crypto.subtle;
-  const rsa = await subtle.importKey('jwk', privateKey, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
-  const rawKey = await subtle.decrypt({ name: 'RSA-OAEP' }, rsa, decode(envelope.encryptedKey));
-  const key = await subtle.importKey('raw', rawKey, { name: 'AES-GCM' }, false, ['decrypt']);
-  const plaintext = await subtle.decrypt({ name: 'AES-GCM', iv: decode(envelope.iv) }, key, decode(envelope.ciphertext));
-  return JSON.parse(new TextDecoder().decode(plaintext)) as Record<string, unknown>;
-}
 
 function csvCell(value: unknown) {
   const text = typeof value === 'object' ? JSON.stringify(value) ?? '' : String(value ?? '');
@@ -177,7 +168,7 @@ export default function ResponsesScreen() {
   });
   const selectedData = detail ? dataFor(detail) : null;
 
-  return <StudioScreen title="答卷明细" action={<PillButton label="导出 CSV" disabled={busy || !filtered.length} onPress={() => void csv()} />}>
+  return <StudioScreen title="答卷明细" formId={id} action={<PillButton label="导出 CSV" disabled={busy || !filtered.length} onPress={() => void csv()} />}>
     <Input accessibilityLabel="搜索答卷" placeholder="搜索答卷" value={query} onChangeText={(value) => { setQuery(value); setLimit(40); }} />
     <Choices options={filters} value={filter} onChange={(value) => { setFilter(value); setLimit(40); }} />
     <View style={ui.wrap}>

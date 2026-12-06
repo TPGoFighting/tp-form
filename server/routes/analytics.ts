@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { db } from '../db.ts';
-import { getClientIp, TokenBucketLimiter } from '../ratelimit.ts';
-import { findPublicFormRow, getOwnedFormRow, requireAuth } from '../security.ts';
+import { createRateLimitMiddleware, TokenBucketLimiter } from '../ratelimit.ts';
+import { computeCompletionRate, findPublicFormRow, getOwnedFormRow, requireAuth } from '../security.ts';
 import type { AnalyticsSummary, FormSchema } from '../../src/shared/schema.ts';
 
 const router = Router();
@@ -13,12 +13,7 @@ function textParam(value: unknown, maxLength: number) {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) || null : null;
 }
 
-router.post('/analytics', (req, res) => {
-  const rate = limiter.consume(getClientIp(req));
-  if (!rate.allowed) {
-    res.setHeader('Retry-After', String(rate.retryAfterSec));
-    return res.status(429).json({ error: '请求过于频繁，请稍后再试', retryAfterSec: rate.retryAfterSec });
-  }
+router.post('/analytics', createRateLimitMiddleware(limiter, '请求过于频繁，请稍后再试'), (req, res) => {
   const events = Array.isArray(req.body) ? req.body : [req.body];
   if (events.length > 30) return res.status(400).json({ error: '每批最多接收 30 条事件' });
   const validated = events.map((event) => ({
@@ -118,7 +113,7 @@ router.get('/forms/:id/analytics', requireAuth, (req, res) => {
   const { starts } = traffic;
   const completions = submitted.count;
   const views = traffic.views || completions;
-  const completionRate = views ? Math.min(100, Math.round(completions / views * 100)) : 0;
+  const completionRate = computeCompletionRate(views, starts, completions);
   const avgDurationMs = Math.round(submitted.duration ?? (completions ? traffic.duration : null) ?? 0);
 
   const funnelEvents = db.prepare(`

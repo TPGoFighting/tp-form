@@ -44,7 +44,9 @@ export default function Trash() {
               <ChevronLeft size={21} color={colors.ink} />
             </IconCircleButton>
             <Text accessibilityRole="header" style={typography.title}>回收站</Text>
-            <Text style={styles.count}>{trashForms.length}</Text>
+            <View style={styles.countBadge}>
+              <Text style={styles.count}>{trashForms.length}</Text>
+            </View>
           </View>
           <FlatList data={trashForms} keyExtractor={(item) => item.id} contentContainerStyle={styles.rows}
             refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void fetchForms()} tintColor={colors.sapphire} colors={[colors.sapphire]} />}
@@ -85,7 +87,8 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   page: { flex: 1, width: '100%', maxWidth: 620, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 8 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 9, marginBottom: 13 },
-  count: { ...typography.numbers, color: colors.sapphire, backgroundColor: colors.sapphireWash, borderRadius: 99, paddingHorizontal: 8, paddingVertical: 4, fontWeight: '700' },
+  countBadge: { backgroundColor: colors.sapphireWash, borderRadius: 99, borderCurve: 'continuous', paddingHorizontal: 8, paddingVertical: 4, alignItems: 'center', justifyContent: 'center' },
+  count: { ...typography.numbers, color: colors.sapphire, fontWeight: '700', includeFontPadding: false },
   rows: { gap: 8, paddingBottom: 18 },
   card: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: 10 },
   name: { ...typography.body, fontWeight: '700', flex: 1, minWidth: 105 },

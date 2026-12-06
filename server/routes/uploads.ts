@@ -3,22 +3,16 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { db, UPLOADS_DIR } from '../db.ts';
-import { getClientIp, TokenBucketLimiter } from '../ratelimit.ts';
-import { findPublicFormRow, getOwnedFormRow, requireAuth } from '../security.ts';
-import type { FormSchema } from '../../src/shared/schema.ts';
+import { createRateLimitMiddleware, TokenBucketLimiter } from '../ratelimit.ts';
+import { collectionAccessError, findPublicFormRow, getOwnedFormRow, readPublishedSchema, requireAuth } from '../security.ts';
 
 const router = express.Router();
 const limiter = new TokenBucketLimiter(15, 0.5);
 const rasterTypes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const megabyte = 1024 * 1024;
 
-const limitUploads: RequestHandler = (req, res, next) => {
-  const rate = limiter.consume(getClientIp(req));
-  if (!rate.allowed) {
-    res.setHeader('Retry-After', String(rate.retryAfterSec));
-    res.status(429).json({ error: '上传过于频繁，请稍后再试' });
-    return;
-  }
+const limitUploads = createRateLimitMiddleware(limiter, '上传过于频繁，请稍后再试');
+const ensureContentType: RequestHandler = (req, _res, next) => {
   req.headers['content-type'] ??= 'application/octet-stream';
   next();
 };
@@ -80,14 +74,19 @@ function saveUpload(form: { id: string; workspace_id: string }, bytes: Buffer, r
   return { id, name, size: bytes.length, type, url: '/api/' + (asset ? 'assets/' : 'uploads/') + id };
 }
 
-router.post<{ id: string }>('/api/public/forms/:id/uploads', limitUploads, express.raw({ limit: '11mb', type: '*/*' }), (req, res) => {
+router.post<{ id: string }>('/api/public/forms/:id/uploads', limitUploads, ensureContentType, express.raw({ limit: '11mb', type: '*/*' }), (req, res) => {
   const form = findPublicFormRow(req.params.id);
-  if (!form || form.status !== 'published' || !form.published_schema_json) {
+  const schema = readPublishedSchema(form);
+  if (!form || !schema) {
     return res.status(404).json({ error: '表单不存在或尚未发布' });
   }
-  const schema = JSON.parse(form.published_schema_json) as FormSchema;
-  if (schema.settings?.acceptingResponses === false) {
-    return res.status(403).json({ error: '该表单已暂停收集回复' });
+  const submissionCount = typeof schema.settings?.maxSubmissions === 'number' && schema.settings.maxSubmissions > 0
+    ? (db.prepare('SELECT COUNT(*) AS count FROM submissions WHERE form_id = ?').get(form.id) as { count: number }).count
+    : 0;
+  const providedPassword = req.get('X-Form-Password') ?? (typeof req.query.password === 'string' ? req.query.password : undefined);
+  const accessErr = collectionAccessError(schema, { submissionCount, providedPassword });
+  if (accessErr) {
+    return res.status(accessErr.status).json(accessErr.code ? { error: accessErr.error, code: accessErr.code } : { error: accessErr.error });
   }
   if (!Buffer.isBuffer(req.body) || req.body.length === 0) {
     return res.status(400).json({ error: '请选择要上传的文件' });
@@ -100,7 +99,7 @@ router.post<{ id: string }>('/api/public/forms/:id/uploads', limitUploads, expre
   res.status(201).json(upload);
 });
 
-router.post<{ id: string }>('/api/forms/:id/assets', requireAuth, limitUploads, express.raw({ limit: '6mb', type: '*/*' }), (req, res) => {
+router.post<{ id: string }>('/api/forms/:id/assets', requireAuth, limitUploads, ensureContentType, express.raw({ limit: '6mb', type: '*/*' }), (req, res) => {
   const form = getOwnedFormRow(req.params.id, req.auth!.workspaceId);
   if (!form) return res.status(404).json({ error: '表单不存在' });
   if (!Buffer.isBuffer(req.body) || req.body.length === 0) {

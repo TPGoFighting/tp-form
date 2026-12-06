@@ -93,23 +93,22 @@ describe('AI patches', () => {
 });
 
 describe('structure plugins', () => {
-  it.each(['paragraph', 'divider', 'hidden'] as const)('registers and renders %s in both contexts', (type) => {
+  it.each(['paragraph', 'divider', 'hidden'] as const)('registers defaults and renders %s', (type) => {
     const plugin = fieldRegistry.get(type)!;
     expect(plugin.type).toBe(type);
-    const field: FormField = { ...plugin.defaultField(), id: type, label: '说明文字', meta: { prefillKey: 'utm_source' } };
-    const builder = renderToStaticMarkup(createElement(plugin.BuilderView, { field, isSelected: false, onUpdateField() {} }));
+    const defaults = plugin.defaultField();
+    expect(defaults.type).toBe(type);
+    const field: FormField = { ...defaults, id: type, label: '说明文字', meta: { prefillKey: 'utm_source' } };
     const render = (theme = THEME_PRESETS[0].config) => renderToStaticMarkup(createElement(plugin.RendererView, {
       field, value: 'newsletter', required: false, theme, onChange() {},
     }));
     expect(plugin.validate(undefined, field, true)).toBeNull();
     if (type === 'paragraph') {
-      expect(builder).toContain('<textarea');
       expect(render()).toContain('说明文字');
     } else if (type === 'divider') {
       expect(render()).toContain('#E4E4E7');
       expect(render(THEME_PRESETS[1].config)).toContain('rgba(255,255,255,0.12)');
     } else {
-      expect(builder).toContain('utm_source');
       expect(render()).toBe('');
       expect(plugin.serializeForExport('newsletter')).toBe('newsletter');
     }

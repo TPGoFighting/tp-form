@@ -10,11 +10,11 @@ import { useDevModeStore } from '@/stores/devModeStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 import { colors } from '@/theme/tokens';
-import { Choices, coverPresets, coverSource, Input, report, StudioScreen, Toggle, ui, useStudio } from './_layout';
+import { Choices, coverPresets, coverSource, Input, report, StudioScreen, Toggle, ui } from '@/components/StudioPrimitives';
+import { useStudio } from './_layout';
 
 const accents = [['#2563EB', '蓝'], ['#152036', '黑'], ['#059669', '绿'], ['#7C3AED', '紫'], ['#D97706', '琥珀'], ['#E11D48', '玫瑰']] as const;
 const scales = [['normal', '标准'], ['comfortable', '舒适'], ['compact', '紧凑']] as const;
-type MobileTheme = ThemeConfig & { fontScale?: (typeof scales)[number][0] };
 
 export default function ThemeScreen() {
   const { id } = useStudio();
@@ -37,11 +37,11 @@ export default function ThemeScreen() {
 
   if (!schema) return null;
   const settings = schema.settings ?? { acceptingResponses: true };
-  const theme: MobileTheme = schema.theme;
+  const theme = schema.theme;
   const update = (patch: Partial<FormSettings>) => editor.mutateSchema((draft) => {
     draft.settings = { acceptingResponses: true, ...draft.settings, ...patch };
   });
-  const updateTheme = (patch: Partial<MobileTheme>) => editor.mutateSchema((draft) => {
+  const updateTheme = (patch: Partial<ThemeConfig>) => editor.mutateSchema((draft) => {
     draft.theme = { ...draft.theme, ...patch };
   });
   const setCover = (cover: FormCover) => editor.mutateSchema((draft) => { draft.cover = { ...draft.cover, ...cover }; });
@@ -61,7 +61,7 @@ export default function ThemeScreen() {
     if (!await editor.saveNow()) report(new Error(useEditorStore.getState().saveError ?? '保存失败'));
   };
 
-  return <StudioScreen title="外观与设置" action={<PillButton label={editor.saving ? '保存中…' : '保存'} tone="primary" onPress={() => void save()} />}>
+  return <StudioScreen title="外观与设置" formId={id} action={<PillButton label={editor.saving ? '保存中…' : '保存'} tone="primary" onPress={() => void save()} />}>
     <SegmentedControl value={tab} onChange={setTab} options={[[ 'appearance', '外观'], ['collection', '收集设置']]} />
     {tab === 'appearance' ? <>
       <View style={ui.row}>{([['classic', '经典分页'], ['card', '单题卡片']] as const).map(([mode, label]) =>

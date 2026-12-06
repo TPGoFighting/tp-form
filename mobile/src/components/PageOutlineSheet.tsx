@@ -4,9 +4,8 @@ import { ArrowDown, ArrowUp, Check, Copy, Pencil, Plus, Trash2 } from 'lucide-re
 import { haptics } from '../lib/haptics';
 import type { FormPage } from '../shared/schema';
 import { colors, hairlineWidth, typography } from '../theme/tokens';
+import { makeId } from './StudioPrimitives';
 import { AppModalSheet, IconCircleButton, PillButton, PressScale } from './UiPrimitives';
-
-const makeId = (prefix: string) => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 
 function duplicatePage(page: FormPage): FormPage {
   const ids = new Map(page.fields.map((field) => [field.id, makeId('f')]));

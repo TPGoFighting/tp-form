@@ -4,10 +4,10 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-export function loadServerEnv(): void {
+export function loadServerEnv(baseDir = path.resolve(__dirname, '..')): void {
   const candidates = [
-    path.resolve(__dirname, '../.env'),
-    path.resolve(__dirname, '../.env.local'),
+    path.join(baseDir, '.env.local'),
+    path.join(baseDir, '.env'),
   ];
 
   for (const filePath of candidates) {
@@ -31,4 +31,8 @@ export function loadServerEnv(): void {
       }
     }
   }
+}
+
+if (!process.env.VITEST) {
+  loadServerEnv();
 }

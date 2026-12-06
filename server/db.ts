@@ -2,8 +2,6 @@ import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BUILTIN_TEMPLATES } from '../src/shared/templates.ts';
-import type { FormSchema } from '../src/shared/schema.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const DATA_DIR = path.resolve(__dirname, '../data');
@@ -16,12 +14,13 @@ for (const dir of [DATA_DIR, UPLOADS_DIR]) {
   }
 }
 
-const DB_PATH = path.join(DATA_DIR, 'formcraft.db');
+const DB_PATH = process.env.DB_PATH ? path.resolve(process.env.DB_PATH) : path.join(DATA_DIR, 'formcraft.db');
+fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 export const db = new DatabaseSync(DB_PATH);
 
 db.exec(`
   PRAGMA journal_mode = WAL;
-  PRAGMA foreign_keys = ON;
+  PRAGMA foreign_keys = ON; -- Cascading deletes are currently enforced in app transactions (tables omit REFERENCES).
 
   CREATE TABLE IF NOT EXISTS workspaces (
     id TEXT PRIMARY KEY,
@@ -273,128 +272,15 @@ function runMigrations(): void {
 
 runMigrations();
 
-export function seedInitialDataIfEmpty(): void {
-  const row = db.prepare('SELECT COUNT(*) AS count FROM forms').get() as { count: number };
-  if (row.count > 0) return;
-
-  const now = new Date().toISOString();
-  const baseTpl = BUILTIN_TEMPLATES[0];
-  const demoForm: FormSchema = {
-    ...structuredClone(baseTpl.schema),
-    id: 'summit-2026',
-    status: 'published',
-    publishedVersion: 1,
-    publishedAt: now,
-    hasUnpublishedChanges: false,
-    workspaceId: LEGACY_WORKSPACE_ID,
-    createdAt: now,
-    updatedAt: now,
-  };
-  const schemaJson = JSON.stringify(demoForm);
-
-  db.prepare(
-    `INSERT INTO forms (
-       id, workspace_id, title, status, version, schema_json,
-       published_schema_json, published_version, published_at, has_unpublished,
-       created_at, updated_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
-  ).run(
-    demoForm.id,
-    LEGACY_WORKSPACE_ID,
-    demoForm.title,
-    demoForm.status,
-    demoForm.version,
-    schemaJson,
-    schemaJson,
-    demoForm.version,
-    now,
-    now,
-    now
-  );
-
-  db.prepare(
-    `INSERT OR IGNORE INTO form_versions (id, form_id, version, title, schema_json, created_by, created_at)
-     VALUES (?, ?, ?, ?, ?, NULL, ?)`
-  ).run(`ver_${demoForm.id}_v1`, demoForm.id, 1, demoForm.title, schemaJson, now);
-
-  const sampleSubs = [
-    {
-      id: 'sub_demo_01',
-      receipt: 'TP-2601-A8F2',
-      email: 'lin.chen@studio.dev',
-      status: 'approved',
-      data: {
-        f_name: '林晨',
-        f_email: 'lin.chen@studio.dev',
-        f_ticket: 'VIP 工作坊通行证',
-        f_diet: '常规中餐',
-        f_topics: ['AI 工程化', '设计系统架构'],
-        f_consent: { accepted: true, policyVersion: 'v2.1', timestamp: now },
-      },
-      durationMs: 42000,
-    },
-    {
-      id: 'sub_demo_02',
-      receipt: 'TP-2602-C4D9',
-      email: 'zhou.min@craft.io',
-      status: 'new',
-      data: {
-        f_name: '周敏',
-        f_email: 'zhou.min@craft.io',
-        f_ticket: '标准票（免费）',
-        f_topics: ['本地优先软件'],
-        f_consent: { accepted: true, policyVersion: 'v2.1', timestamp: now },
-      },
-      durationMs: 31500,
-    },
-  ];
-
-  const insertSub = db.prepare(
-    `INSERT INTO submissions (id, form_id, form_version, is_encrypted, data_json, meta_json, payment_status, respondent_email, status, receipt_code, created_at)
-     VALUES (?, ?, ?, 0, ?, ?, 'none', ?, ?, ?, ?)`
-  );
-  for (const s of sampleSubs) {
-    insertSub.run(
-      s.id,
-      demoForm.id,
-      1,
-      JSON.stringify(s.data),
-      JSON.stringify({
-        consentTimestamp: now,
-        policyVersion: 'v2.1',
-        durationMs: s.durationMs,
-        retentionUntil: null,
-        utmSource: 'wechat',
-        deviceType: 'mobile',
-      }),
-      s.email,
-      s.status,
-      s.receipt,
-      now
-    );
-  }
-
-  const insertEvt = db.prepare(
-    `INSERT INTO analytics_events (form_id, session_id, event_type, page_id, field_id, duration_ms, utm_source, device_type, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  );
-  const demoSessions = [
-    { sid: 'sess_1', steps: ['page_1', 'page_2'], completed: true, dur: 42000, src: 'wechat', dev: 'mobile' },
-    { sid: 'sess_2', steps: ['page_1', 'page_2'], completed: true, dur: 31500, src: 'direct', dev: 'desktop' },
-    { sid: 'sess_3', steps: ['page_1'], completed: false, dur: 14000, src: 'wechat', dev: 'mobile' },
-  ];
-  for (const ds of demoSessions) {
-    insertEvt.run(demoForm.id, ds.sid, 'view', null, null, null, ds.src, ds.dev, now);
-    insertEvt.run(demoForm.id, ds.sid, 'start', 'page_1', null, null, ds.src, ds.dev, now);
-    for (const pid of ds.steps) {
-      insertEvt.run(demoForm.id, ds.sid, 'step_view', pid, null, null, ds.src, ds.dev, now);
-    }
-    insertEvt.run(demoForm.id, ds.sid, 'field_blur', 'page_1', 'f_email', 6400, ds.src, ds.dev, now);
-    if (!ds.completed) {
-      insertEvt.run(demoForm.id, ds.sid, 'validation_error', 'page_1', 'f_email', null, ds.src, ds.dev, now);
-    } else {
-      insertEvt.run(demoForm.id, ds.sid, 'submit', null, null, ds.dur, ds.src, ds.dev, now);
-    }
+export function withTransaction<T>(fn: () => T, mode: 'IMMEDIATE' | 'DEFERRED' = 'IMMEDIATE'): T {
+  db.exec(`BEGIN ${mode}`);
+  try {
+    const result = fn();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
   }
 }
 

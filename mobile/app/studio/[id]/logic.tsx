@@ -8,7 +8,8 @@ import type { FormSchema, LogicActionType, LogicOperator, LogicRule } from '@/sh
 import { useAiStore } from '@/stores/aiStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { colors } from '@/theme/tokens';
-import { Choices, Input, studioId, StudioScreen, Toggle, ui, useStudio } from './_layout';
+import { Choices, Input, makeId, StudioScreen, Toggle, ui } from '@/components/StudioPrimitives';
+import { useStudio } from './_layout';
 
 const operators: ReadonlyArray<readonly [LogicOperator, string]> = [
   ['equals', '等于'], ['not_equals', '不等于'], ['contains', '包含'], ['greater_than', '大于'],
@@ -43,15 +44,17 @@ export default function LogicScreen() {
     const effects = rule.actions.map((part) => [actions.find(([id]) => id === part.type)?.[1], part.type === 'jump_submit' ? '' : targetName(part.targetId), part.type === 'set_value' ? part.value : ''].filter(Boolean).join(' '));
     return `如果 ${conditions.join(rule.combinator === 'AND' ? ' 且 ' : ' 或 ')} → ${effects.join('、')}`;
   };
-  const addCondition = () => ({ id: studioId('cond'), fieldId: fieldId ?? fieldChoices[0]?.[0] ?? '', operator: 'equals' as const, value: '' });
-  const addAction = () => ({ id: studioId('action'), type: 'show_field' as const, targetId: fieldChoices[0]?.[0] ?? '' });
-  const newRule = () => setDraft({ id: studioId('rule'), enabled: true, name: `规则 ${schema.logicRules.length + 1}`, combinator: 'AND', conditions: [addCondition()], actions: [addAction()] });
+  const addCondition = () => ({ id: makeId('cond'), fieldId: fieldId ?? fieldChoices[0]?.[0] ?? '', operator: 'equals' as const, value: '' });
+  const addAction = () => ({ id: makeId('action'), type: 'show_field' as const, targetId: fieldChoices[0]?.[0] ?? '' });
+  const newRule = () => setDraft({ id: makeId('rule'), enabled: true, name: `规则 ${schema.logicRules.length + 1}`, combinator: 'AND', conditions: [addCondition()], actions: [addAction()] });
   const canSave = draft && draft.conditions.every((part) => fieldChoices.some(([key]) => key === part.fieldId))
     && draft.actions.every((part) => part.type === 'jump_submit' || (part.type === 'jump_page' ? pageChoices : fieldChoices).some(([key]) => key === part.targetId));
 
-  return <StudioScreen title="条件逻辑">
+  return <StudioScreen title="条件逻辑" formId={id}>
     <SegmentedControl value={tab} onChange={setTab} options={[[ 'rules', '规则列表'], ['map', '流转图谱']]} />
-    {cycle && <Text style={[ui.body, { alignSelf: 'flex-start', padding: 8, borderRadius: 12, backgroundColor: colors.pausedWash, color: colors.paused }]}>检测到跳页循环</Text>}
+    {cycle && <View style={{ alignSelf: 'flex-start', padding: 8, borderRadius: 12, borderCurve: 'continuous', backgroundColor: colors.pausedWash }}>
+      <Text style={[ui.body, { color: colors.paused, includeFontPadding: false }]}>检测到跳页循环</Text>
+    </View>}
     {tab === 'rules' ? <>
       {!candidate && <PillButton label="+ 新增规则" tone="primary" disabled={!fieldChoices.length} onPress={newRule} />}
       {schema.logicRules.map((rule) => <CeramicCard key={rule.id} style={ui.card}>

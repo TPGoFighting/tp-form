@@ -1,16 +1,18 @@
 import { Router } from 'express';
-import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { db, UPLOADS_DIR } from '../db.ts';
+import { db, UPLOADS_DIR, withTransaction } from '../db.ts';
 import {
+  computeCompletionRate,
   findPublicFormRow,
   getOwnedFormRow,
+  matchesSecret,
   normalizeSlug,
+  readPublishedSchema,
   requireAuth,
   sanitizePublicFormSchema,
-  sha256Hex,
 } from '../security.ts';
 import { BUILTIN_TEMPLATES } from '../../src/shared/templates.ts';
 import type { FormSchema, FormSummary, FormVersionSnapshot, PublicFormPayload } from '../../src/shared/schema.ts';
@@ -57,11 +59,10 @@ function optionCountsFor(formId: string, schema: FormSchema): PublicFormPayload[
 
 router.get('/public/forms/:idOrSlug', (req, res) => {
   const row = findPublicFormRow(req.params.idOrSlug);
-  if (!row || row.status !== 'published' || !row.published_schema_json) {
+  const live = readPublishedSchema(row);
+  if (!row || !live) {
     return res.status(404).json({ error: '表单不存在或尚未发布' });
   }
-
-  const live = JSON.parse(row.published_schema_json) as FormSchema;
   const { openAt, maxSubmissions, accessPassword } = live.settings ?? {};
   const notYetOpen = Boolean(openAt && Date.parse(openAt) > Date.now());
   let remainingSlots: number | null = null;
@@ -73,10 +74,7 @@ router.get('/public/forms/:idOrSlug', (req, res) => {
 
   const suppliedPassword = req.get('X-Form-Password') ?? req.query.password;
   const requiresPassword = typeof accessPassword === 'string' && accessPassword.length > 0
-    && (typeof suppliedPassword !== 'string' || !timingSafeEqual(
-      Buffer.from(sha256Hex(suppliedPassword), 'hex'),
-      Buffer.from(sha256Hex(accessPassword), 'hex')
-    ));
+    && (typeof suppliedPassword !== 'string' || !matchesSecret(accessPassword, suppliedPassword));
   const schema = sanitizePublicFormSchema(live);
   res.setHeader('Cache-Control', 'no-store');
   const payload: PublicFormPayload = {
@@ -154,18 +152,6 @@ function nextUpdatedAt(previous: string): string {
   return new Date(Math.max(Date.now(), (Date.parse(previous) || 0) + 1)).toISOString();
 }
 
-function inTransaction<T>(operation: () => T): T {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const result = operation();
-    db.exec('COMMIT');
-    return result;
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
-}
-
 function preserveArchivedFields(previous: FormSchema, draft: FormSchema): void {
   const archived = new Map([...(previous.archivedFields ?? []), ...(draft.archivedFields ?? [])]
     .map((field) => [field.id, field]));
@@ -229,6 +215,7 @@ function createDraft(body: Partial<FormSchema>, workspaceId: string, slug: strin
 router.get('/forms', requireAuth, (req, res) => {
   const workspaceId = req.auth!.workspaceId;
   const folder = typeof req.query.folder === 'string' ? req.query.folder : null;
+  const onlyDeleted = req.query.onlyDeleted === '1' || req.query.includeDeleted === '1';
   const rows = db.prepare(
     `WITH selected AS (
        SELECT * FROM forms WHERE workspace_id = ? AND (deleted_at IS NOT NULL) = ? AND (? IS NULL OR folder = ?)
@@ -245,14 +232,13 @@ router.get('/forms', requireAuth, (req, res) => {
        COALESCE(t.views, 0) AS views, COALESCE(t.starts, 0) AS starts, COALESCE(t.submits, 0) AS submits
      FROM selected f LEFT JOIN traffic t ON t.form_id = f.id
      ORDER BY f.updated_at DESC`
-  ).all(workspaceId, Number(req.query.includeDeleted === '1'), folder, folder) as Array<FormRow & {
+  ).all(workspaceId, Number(onlyDeleted), folder, folder) as Array<FormRow & {
     submission_count: number; views: number; starts: number; submits: number;
   }>;
 
   res.json(rows.map((row): FormSummary => {
     const source = JSON.parse(row.published_schema_json || row.schema_json) as FormSchema;
     const completions = Math.max(row.submits, row.submission_count);
-    const total = Math.max(row.views, row.starts, completions);
     return {
       id: row.id,
       title: row.title,
@@ -265,7 +251,7 @@ router.get('/forms', requireAuth, (req, res) => {
       deletedAt: row.deleted_at,
       submissionCount: row.submission_count,
       acceptingResponses: source.settings?.acceptingResponses !== false,
-      completionRate: total > 0 ? Math.round((completions / total) * 100) : 0,
+      completionRate: computeCompletionRate(row.views, row.starts, completions),
       updatedAt: row.updated_at,
     };
   }));
@@ -277,7 +263,7 @@ router.post('/forms', requireAuth, (req, res) => {
   const slug = normalizeSlug(rawSlug);
   if (rawSlug && !slug) return res.status(400).json(invalidSlug);
 
-  const draft = inTransaction(() => {
+  const draft = withTransaction(() => {
     if (slugIsTaken(slug, '')) return null;
     return createDraft(body, req.auth!.workspaceId, slug);
   });
@@ -292,7 +278,7 @@ router.get<{ id: string }>('/forms/:id', requireAuth, (req, res) => {
 });
 
 router.put<{ id: string }>('/forms/:id', requireAuth, (req, res) => {
-  const result = inTransaction(() => {
+  const result = withTransaction(() => {
     const row = getOwnedFormRow(req.params.id, req.auth!.workspaceId);
     if (!row) return { status: 404, body: notFound };
 
@@ -355,7 +341,7 @@ router.put<{ id: string }>('/forms/:id', requireAuth, (req, res) => {
 });
 
 router.post<{ id: string }>('/forms/:id/publish', requireAuth, (req, res) => {
-  const published = inTransaction(() => {
+  const published = withTransaction(() => {
     const row = getOwnedFormRow(req.params.id, req.auth!.workspaceId);
     if (!row) return null;
 
@@ -396,7 +382,7 @@ router.get<{ id: string }>('/forms/:id/versions', requireAuth, (req, res) => {
 
 router.post<{ id: string; version: string }>('/forms/:id/versions/:version/rollback', requireAuth, (req, res) => {
   const version = Number(req.params.version);
-  const result = inTransaction(() => {
+  const result = withTransaction(() => {
     const row = getOwnedFormRow(req.params.id, req.auth!.workspaceId);
     if (!row) return { status: 404, body: notFound };
     const snapshot = Number.isSafeInteger(version) && version > 0
@@ -424,7 +410,7 @@ router.post<{ id: string; version: string }>('/forms/:id/versions/:version/rollb
 });
 
 router.post<{ id: string }>('/forms/:id/duplicate', requireAuth, (req, res) => {
-  const draft = inTransaction(() => {
+  const draft = withTransaction(() => {
     const row = getOwnedFormRow(req.params.id, req.auth!.workspaceId);
     if (!row) return null;
     return createDraft({ ...readDraft(row), title: row.title + ' (副本)' }, row.workspace_id, null);
@@ -452,7 +438,7 @@ router.delete<{ id: string }>('/forms/:id/purge', requireAuth, (req, res) => {
   const stagedFiles: Array<{ original: string; staged: string }> = [];
   let purged: boolean;
   try {
-    purged = inTransaction(() => {
+    purged = withTransaction(() => {
       const row = getOwnedFormRow(req.params.id, req.auth!.workspaceId, true);
       if (!row) return false;
 

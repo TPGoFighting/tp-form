@@ -7,6 +7,7 @@ import type { FieldType, FormField } from '../shared/schema';
 import { haptics } from '../lib/haptics';
 import { useDevModeStore } from '../stores/devModeStore';
 import { colors, hairlineWidth, typography } from '../theme/tokens';
+import { makeId } from './StudioPrimitives';
 import { AppModalSheet, PressScale } from './UiPrimitives';
 
 const items = {
@@ -47,7 +48,7 @@ export function fieldTypeLabel(type: FieldType) {
 
 export function createField(type: FieldType): FormField {
   const field: FormField = {
-    id: `f_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+    id: makeId('f'),
     type,
     label: fieldTypeLabel(type),
     required: false,

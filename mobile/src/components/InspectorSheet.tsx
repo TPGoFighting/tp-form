@@ -8,7 +8,8 @@ import { haptics } from '../lib/haptics';
 import type { FieldMeta, FieldValidation, FormField } from '../shared/schema';
 import { useDevModeStore } from '../stores/devModeStore';
 import { colors, hairlineWidth, typography } from '../theme/tokens';
-import { AppModalSheet, AppSwitch, IconCircleButton, PillButton, SegmentedControl } from './UiPrimitives';
+import { AppModalSheet, IconCircleButton, PillButton, SegmentedControl } from './UiPrimitives';
+import { Choices, Toggle } from './StudioPrimitives';
 import { fieldTypeLabel } from './FieldPickerSheet';
 
 const formats = [
@@ -19,7 +20,7 @@ const formats = [
   ['纯数字', '^\\d+$'],
 ] as const;
 
-const lengthPresets = [['短 ≤20', 20], ['中 ≤100', 100], ['长 ≤500', 500]] as const;
+const lengthPresets = [[20, '短 ≤20'], [100, '中 ≤100'], [500, '长 ≤500']] as const;
 const fileGroups = [
   ['PDF', ['.pdf']], ['图片', ['image/*']], ['Word', ['.doc', '.docx']],
   ['表格', ['.xls', '.xlsx', '.csv']], ['压缩包', ['.zip', '.rar', '.7z']],
@@ -41,42 +42,6 @@ function Input({ label, style, ...props }: TextInputProps & { label: string }) {
     <View style={styles.group}>
       <Label>{label}</Label>
       <TextInput accessibilityLabel={label} placeholderTextColor={colors.muted} {...props} style={[styles.input, style]} />
-    </View>
-  );
-}
-
-function Toggle({ label, value, setValue }: { label: string; value: boolean; setValue: (value: boolean) => void }) {
-  return (
-    <View style={styles.toggle}>
-      <Label>{label}</Label>
-      <View style={styles.switchTarget}>
-        <AppSwitch
-          accessibilityLabel={label}
-          value={value}
-          onValueChange={(next) => { void haptics.selection(); setValue(next); }}
-        />
-      </View>
-    </View>
-  );
-}
-
-function Chips<T extends string | number>({ label, values, value, onChange }: {
-  label: string; values: readonly (readonly [string, T])[]; value?: T; onChange: (value: T) => void;
-}) {
-  return (
-    <View style={styles.group}>
-      <Label>{label}</Label>
-      <View style={styles.row}>
-        {values.map(([name, item]) => (
-          <PillButton
-            key={item}
-            label={name}
-            selected={item === value}
-            tone={item === value ? 'accent' : 'neutral'}
-            onPress={() => { void haptics.selection(); onChange(item); }}
-          />
-        ))}
-      </View>
     </View>
   );
 }
@@ -167,9 +132,9 @@ function FieldBasics({ field, patch, updateMeta }: { field: FormField; patch: Fi
       <Input label="题目标题" value={field.label} onChangeText={(label) => patch({ label })} />
       {!contentTypes.has(field.type) && <>
         <Input label="占位提示" value={field.placeholder ?? ''} onChangeText={(placeholder) => patch({ placeholder })} />
-        <Toggle label="必填" value={field.required} setValue={(required) => patch({ required })} />
+        <Toggle label="必填" value={field.required} onChange={(required) => patch({ required })} />
       </>}
-      <Chips label="宽度" values={[[ '通栏', 'full' ], [ '半宽', 'half' ]]} value={field.width} onChange={(width) => patch({ width })} />
+      <Choices label="宽度" options={[['full', '通栏'], ['half', '半宽']]} value={field.width} onChange={(width) => patch({ width })} />
       {choice.has(field.type) && <>
         <Label>选项</Label>
         {options.map((option, index) => (
@@ -198,7 +163,7 @@ function FieldBasics({ field, patch, updateMeta }: { field: FormField; patch: Fi
           while (options.includes(`选项 ${number}`)) number += 1;
           patch({ options: [...options, `选项 ${number}`] });
         }} />
-        <Toggle label="允许其他" value={Boolean(field.meta?.allowOther)} setValue={(allowOther) => updateMeta({ allowOther })} />
+        <Toggle label="允许其他" value={Boolean(field.meta?.allowOther)} onChange={(allowOther) => updateMeta({ allowOther })} />
       </>}
     </>
   );
@@ -206,7 +171,7 @@ function FieldBasics({ field, patch, updateMeta }: { field: FormField; patch: Fi
 
 function Calculation({ field, allFields, updateMeta }: { field: FormField; allFields: FormField[]; updateMeta: MetaPatch }) {
   const sources = allFields.filter((item) => item.id !== field.id && ['number', 'radio', 'select'].includes(item.type));
-  const choices = sources.map((source) => [source.label, source.id] as const);
+  const choices = sources.map((source) => [source.id, source.label] as const);
   const persisted = field.meta?.calcFormula;
   const parsed = parseFormulaBlocks(persisted);
   const [local, setLocal] = useState<FormulaBlocks | null>(null);
@@ -224,7 +189,7 @@ function Calculation({ field, allFields, updateMeta }: { field: FormField; allFi
   const preview = blocks && evaluatePreview(blocks);
   return (
     <View style={styles.calculation}>
-      <Toggle label="自动计算" value={Boolean(persisted || local)} setValue={(enabled) => {
+      <Toggle label="自动计算" value={Boolean(persisted || local)} onChange={(enabled) => {
         if (enabled) {
           const defaults = base();
           setLocal(defaults);
@@ -238,18 +203,18 @@ function Calculation({ field, allFields, updateMeta }: { field: FormField; allFi
         <PillButton label="改用积木" disabled={!sources.length} onPress={() => update(base())} />
       )}
       {blocks && <>
-        {choices.length ? <Chips label="来源字段" values={choices} value={blocks.leftFieldId} onChange={(leftFieldId) => update({ ...blocks, leftFieldId })} />
+        {choices.length ? <Choices label="来源字段" options={choices} value={blocks.leftFieldId} onChange={(leftFieldId) => update({ ...blocks, leftFieldId })} />
           : <Text style={typography.secondary}>添加数字题或单选题作为来源</Text>}
-        <Chips label="运算" values={(Object.entries(formulaSymbols) as [FormulaOperator, string][]).map(([op, symbol]) => [symbol, op])}
+        <Choices label="运算" options={Object.entries(formulaSymbols) as [FormulaOperator, string][]}
           value={blocks.op} onChange={(op) => update({ ...blocks, op })} />
-        <Chips label="运算对象" values={[[ '固定值', 'constant' ], [ '另一字段', 'field' ]]} value={blocks.rightType}
+        <Choices label="运算对象" options={[['constant', '固定值'], ['field', '另一字段']]} value={blocks.rightType}
           onChange={(rightType) => update(rightType === 'constant'
             ? { leftFieldId: blocks.leftFieldId, op: blocks.op, rightType, rightConstant: '1' }
             : { leftFieldId: blocks.leftFieldId, op: blocks.op, rightType, rightFieldId: sources.find((source) => source.id !== blocks.leftFieldId)?.id ?? blocks.leftFieldId })} />
         {blocks.rightType === 'constant' ? (
           <Input label="固定值" value={blocks.rightConstant} inputMode="decimal" onChangeText={(rightConstant) => update({ ...blocks, rightConstant })} />
         ) : (
-          <Chips label="选择字段" values={choices} value={blocks.rightFieldId} onChange={(rightFieldId) => update({ ...blocks, rightFieldId })} />
+          <Choices label="选择字段" options={choices} value={blocks.rightFieldId} onChange={(rightFieldId) => update({ ...blocks, rightFieldId })} />
         )}
         {preview && <Text accessibilityLiveRegion="polite" style={styles.preview}>{preview.text}</Text>}
       </>}
@@ -265,20 +230,20 @@ function FieldRules({ field, allFields, updateMeta, updateValidation, devMode }:
   const [customLength, setCustomLength] = useState(false);
   const validation = field.validation ?? {};
   const meta = field.meta ?? {};
-  const presetLength = lengthPresets.find(([, max]) => validation.maxLength === max)?.[1];
+  const presetLength = lengthPresets.find(([max]) => validation.maxLength === max)?.[0];
   const lengthValue = customLength || validation.minLength !== undefined || (validation.maxLength !== undefined && !presetLength) ? 'custom' : presetLength;
   const types = new Set((meta.acceptedTypes ?? '').split(',').map((type) => type.trim()).filter(Boolean));
 
   return (
     <>
       {textTypes.has(field.type) && <>
-        <Chips
-          label="格式" values={formats.map(([name]) => [name, name] as const)}
+        <Choices
+          label="格式" options={formats.map(([name]) => [name, name] as const)}
           value={formats.find(([, pattern]) => pattern === validation.pattern)?.[0]}
           onChange={(label) => updateValidation({ pattern: formats.find(([name]) => name === label)?.[1] })}
         />
-        <Chips<number | 'custom'>
-          label="字数" values={[...lengthPresets, ['自定义', 'custom']]} value={lengthValue}
+        <Choices<number | 'custom'>
+          label="字数" options={[...lengthPresets, ['custom', '自定义']]} value={lengthValue}
           onChange={(max) => {
             setCustomLength(max === 'custom');
             if (max !== 'custom') updateValidation({ maxLength: max, minLength: Math.min(validation.minLength ?? 0, max) || undefined });
@@ -316,16 +281,16 @@ function FieldRules({ field, allFields, updateMeta, updateValidation, devMode }:
               }} />;
           })}
         </View>
-        <Chips label="文件大小" values={[[ '5 MB', 5 ], [ '10 MB', 10 ], [ '20 MB', 20 ]]} value={meta.maxFileSizeMB ?? 5}
+        <Choices label="文件大小" options={[[5, '5 MB'], [10, '10 MB']]} value={Math.min(meta.maxFileSizeMB ?? 5, 10)}
           onChange={(maxFileSizeMB) => updateMeta({ maxFileSizeMB })} />
-        <Toggle label="允许多个附件" value={Boolean(meta.multiple)} setValue={(multiple) => updateMeta({ multiple })} />
+        <Toggle label="允许多个附件" value={Boolean(meta.multiple)} onChange={(multiple) => updateMeta({ multiple })} />
       </>}
       {field.type === 'rating' && <Stepper label="最高分" value={meta.maxRating ?? 5} minimum={2} maximum={10}
         onChange={(maxRating) => updateMeta({ maxRating })} />}
       {field.type === 'nps' && <View style={styles.stepper}><Label>评分范围</Label><Text style={styles.preview}>0–10</Text></View>}
       {field.type === 'payment' && <>
         <Stepper label="价格" value={meta.price ?? 0} minimum={0} onChange={(price) => updateMeta({ price })} />
-        <Chips label="货币" values={[[ '人民币', 'CNY' ], [ '美元', 'USD' ], [ '欧元', 'EUR' ]]} value={meta.currency ?? 'CNY'}
+        <Choices label="货币" options={[['CNY', '人民币'], ['USD', '美元'], ['EUR', '欧元']]} value={meta.currency ?? 'CNY'}
           onChange={(currency) => updateMeta({ currency })} />
       </>}
       {field.type === 'consent' && <Input label="同意条款" multiline value={meta.consentText ?? ''}
@@ -373,8 +338,6 @@ const styles = StyleSheet.create({
   group: { gap: 7 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   input: { minHeight: 44, paddingVertical: 9, paddingHorizontal: 12, color: colors.ink, fontSize: 15, backgroundColor: colors.surface, borderRadius: 13, borderWidth: hairlineWidth, borderColor: colors.hairline },
-  toggle: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  switchTarget: { minHeight: 44, minWidth: 50, alignItems: 'center', justifyContent: 'center' },
   option: { backgroundColor: colors.sapphireWash, padding: 7, gap: 5, borderRadius: 15 },
   optionRow: { flexDirection: 'row', gap: 4, alignItems: 'center' },
   stepper: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 44 },

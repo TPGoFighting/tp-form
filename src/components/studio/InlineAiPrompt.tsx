@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowUp, Sparkles, X } from 'lucide-react';
+import { AI_MODEL_STORAGE_KEY, brandAiCopy, loadStoredLlmConfig } from '../../core/aiConfig.ts';
 import { api } from '../../core/api.ts';
 import { useDevModeStore } from '../../core/stores/devModeStore.ts';
 import { useStudioStore } from '../../core/stores/studioStore.ts';
 import type { FormField, FormSchema } from '../../shared/schema.ts';
-import { brandAiCopy, loadStoredLlmConfig } from '../AiFormDrawer.tsx';
 import { SPRING_SNAPPY } from '../ui/motion.ts';
 import { AgentWaveLoader, BorderTrail, TextShimmer } from '../ai/AgentMotionPrimitives.tsx';
 import { MarkdownReply } from '../ai/MarkdownReply.tsx';
@@ -74,7 +74,7 @@ export function InlineAiPrompt({ pageId, index, onClose }: {
     let awaitingApproval = false;
     try {
       let model = 'auto';
-      try { model = localStorage.getItem('tp_ai_selected_model') || model; } catch { /* storage may be unavailable */ }
+      try { model = localStorage.getItem(AI_MODEL_STORAGE_KEY) || model; } catch { /* storage may be unavailable */ }
       const devMode = useDevModeStore.getState().devMode;
       const llmConfig = loadStoredLlmConfig();
       const useCustomLlm = devMode && model === 'custom' && Boolean(llmConfig.apiKey.trim());

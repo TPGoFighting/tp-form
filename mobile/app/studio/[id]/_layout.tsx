@@ -1,92 +1,20 @@
 import { Stack, useGlobalSearchParams, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
-import { ChevronLeft } from 'lucide-react-native';
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode, type Ref } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AiAssistantSheet } from '@/components/AiAssistantSheet';
 import { FieldPickerSheet, createField } from '@/components/FieldPickerSheet';
 import { StudioOrbDock, type StudioDockView } from '@/components/FloatingOrbDock';
-import { AppModalSheet, AppSwitch, IconCircleButton, PillButton, StageBackground } from '@/components/UiPrimitives';
-import { apiAssetUrl, brandAiCopy } from '@/lib/api';
-import { shareCovers } from '@/lib/assets';
+import { report, ui } from '@/components/StudioPrimitives';
+import { AppModalSheet, PillButton, StageBackground } from '@/components/UiPrimitives';
+import { brandAiCopy } from '@/lib/api';
 import { useAuthStore } from '@/stores/authStore';
 import { useAiStore } from '@/stores/aiStore';
 import { useEditorStore } from '@/stores/editorStore';
-import { useToastStore } from '@/stores/toastStore';
-import type { FormCover } from '@/shared/schema';
-import { colors, typography } from '@/theme/tokens';
+import { colors } from '@/theme/tokens';
 
 const Studio = createContext({ id: '', add: () => {}, assistant: () => {} });
 export const useStudio = () => useContext(Studio);
-
-export const ui = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
-  card: { padding: 16, gap: 12 },
-  body: { ...typography.body, ...typography.numbers },
-  muted: { ...typography.secondary, ...typography.numbers },
-  title: typography.title,
-  input: { minHeight: 44, borderRadius: 12, borderCurve: 'continuous', borderWidth: 1, borderColor: colors.iceBorder, backgroundColor: colors.surface, color: colors.ink, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, includeFontPadding: false },
-  dropdown: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  fill: { flex: 1 },
-});
-
-export function report(error: unknown) {
-  useToastStore.getState().show(error instanceof Error ? brandAiCopy(error.message) : '操作失败', 'error');
-}
-
-export function studioId(prefix: string) {
-  return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
-}
-
-export const coverPresets = ['frosted-arcade', 'frosted-dawn', 'frosted-desk', 'frosted-atrium', 'frosted-gallery', 'frosted-mist', 'frosted-moon', 'frosted-library'] as const;
-
-export function coverSource(cover?: FormCover) {
-  if (cover?.style === 'custom' && cover.value) return { uri: apiAssetUrl(cover.value) };
-  const key = cover?.style.slice(8) as keyof typeof shareCovers;
-  if (cover?.style.startsWith('frosted-') && shareCovers[key]) return shareCovers[key].wide;
-  if (cover?.style === 'tp-hero') return shareCovers.cube.wide;
-  return undefined;
-}
-
-export function Input({ label, style, ...props }: TextInputProps & { label?: string }) {
-  return <View style={{ gap: 5 }}>{label && <Text style={ui.muted}>{label}</Text>}
-    <TextInput accessibilityLabel={label ?? props.accessibilityLabel} placeholderTextColor={colors.muted} style={[ui.input, style]} {...props} />
-  </View>;
-}
-
-export function Toggle({ label, value, onChange, inverse }: { label: string; value: boolean; onChange: (value: boolean) => void; inverse?: boolean }) {
-  return <View style={[ui.row, { minHeight: 44, justifyContent: 'space-between' }]}>
-    <Text style={[ui.body, ui.fill, inverse && { color: colors.surface }]}>{label}</Text>
-    <AppSwitch accessibilityLabel={label} hitSlop={8} value={value} onValueChange={onChange} />
-  </View>;
-}
-
-export function Choices<T extends string>({ options, value, onChange }: { options: ReadonlyArray<readonly [T, string]>; value?: T; onChange: (value: T) => void }) {
-  return <View style={ui.wrap}>{options.map(([key, label]) =>
-    <PillButton key={key} label={label} selected={value === key} tone={value === key ? 'accent' : 'neutral'} onPress={() => onChange(key)} />)}</View>;
-}
-
-export function StudioScreen({ title, children, action, header, scrollRef }: {
-  title: string; children?: ReactNode; action?: ReactNode; header?: ReactNode; scrollRef?: Ref<ScrollView>;
-}) {
-  const router = useRouter();
-  const { id } = useStudio();
-  return <StageBackground style={ui.fill}>
-    <SafeAreaView edges={['top', 'left', 'right']} style={ui.fill}>
-      <View style={[ui.row, { minHeight: 48, paddingHorizontal: 8 }]}>
-        <IconCircleButton glass label="返回" onPress={() => router.replace(title === '编辑画布' ? '/(app)' : { pathname: '/studio/[id]', params: { id } })}>
-          <ChevronLeft size={22} color={colors.ink} />
-        </IconCircleButton>
-        {header ?? <Text style={[ui.title, ui.fill, { minWidth: 0 }]} numberOfLines={1}>{title}</Text>}
-        {action}
-      </View>
-      <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 158, gap: 14, width: '100%', maxWidth: 760, alignSelf: 'center' }}>
-        {children}
-      </ScrollView>
-    </SafeAreaView>
-  </StageBackground>;
-}
 
 export default function StudioLayout() {
   const { id } = useLocalSearchParams<{ id: string }>();

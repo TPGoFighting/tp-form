@@ -3,12 +3,12 @@ import { File as NativeFile } from 'expo-file-system';
 import { Platform } from 'react-native';
 import { hydrateDevMode, resolveApiBase, useDevModeStore } from '../stores/devModeStore';
 import { tokenStorage } from './storage';
+import { brandAiCopy } from '../shared/brandCopy';
 import type {
   AiSubmissionInsights,
   AnalyticsSummary,
   AuthUser,
   DeliveryLog,
-  FeedbackRecord,
   FormSchema,
   FormSummary,
   FormTemplate,
@@ -19,7 +19,9 @@ import type {
   SubmissionRecord,
   SubmissionStatus,
   UploadedFileRef,
-} from '../shared/schema.ts';
+} from '../shared/schema';
+
+export { brandAiCopy };
 
 export class ApiError extends Error {
   status: number;
@@ -50,13 +52,6 @@ export interface AiFormMetadata {
   patchSummary?: string[];
 }
 
-
-export function brandAiCopy(text: string): string {
-  return text
-    .replace(/https?:\/\/(?:localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[::1\])(?![A-Za-z0-9-]|\.[A-Za-z0-9-])(?::\d+)?(?:[/?#][^\s<>"'，。；）)]*)?/gi, '服务器节点')
-    .replace(/Antigravity|TokenPool/gi, 'AI 助手')
-    .replace(/FormCraft/gi, 'TP Form');
-}
 
 export interface ApiContext {
   endpoint: string;
@@ -324,10 +319,6 @@ export async function streamAiForm(payload: AiFormRequest, handlers: AiStreamHan
 
 export const api = {
   // --- Auth & Multi-tenant Workspace ---
-  authStatus: () =>
-    request<{ hasAnyUser: boolean; legacyFormCount: number }>('/api/auth/status', undefined, {
-      skipUnauthorizedEvent: true,
-    }),
   authMe: (context?: ApiContext) =>
     request<{ user: AuthUser | null }>('/api/auth/me', undefined, { skipUnauthorizedEvent: true, context }),
   authRegister: (payload: { email: string; password: string; name: string; workspaceName?: string }, context?: ApiContext) =>
@@ -416,24 +407,6 @@ export const api = {
       },
       { skipUnauthorizedEvent: true }
     ),
-  getSubmissionByReceipt: (formId: string, subId: string, editToken: string) =>
-    request<SubmissionRecord>(
-      `/api/public/forms/${encodeURIComponent(formId)}/submissions/${encodeURIComponent(subId)}?token=${encodeURIComponent(editToken)}`,
-      undefined,
-      { skipUnauthorizedEvent: true }
-    ),
-  updateSubmissionByReceipt: (formId: string, subId: string, editToken: string, data: Record<string, unknown>) =>
-    request<SubmissionRecord>(
-      `/api/public/forms/${encodeURIComponent(formId)}/submissions/${encodeURIComponent(subId)}?token=${encodeURIComponent(editToken)}`,
-      { method: 'PUT', body: JSON.stringify({ data }) },
-      { skipUnauthorizedEvent: true }
-    ),
-  listSubmissions: async (id: string): Promise<SubmissionRecord[]> => {
-    const res = await request<SubmissionRecord[] | PaginatedSubmissionsResponse>(
-      `/api/forms/${encodeURIComponent(id)}/submissions`
-    );
-    return Array.isArray(res) ? res : res.items;
-  },
   listSubmissionsPaged: (
     id: string,
     query?: { page?: number; pageSize?: number; q?: string; status?: string; from?: string; to?: string }
@@ -507,7 +480,6 @@ export const api = {
       { method: 'POST', body: JSON.stringify(payload) },
       { skipUnauthorizedEvent: true }
     ),
-  listFeedback: () => request<FeedbackRecord[]>('/api/feedback'),
 
   // --- AI ---
   getAiStatus: (context?: ApiContext) =>
@@ -531,6 +503,4 @@ export const api = {
         anomalies: result.anomalies.map(brandAiCopy),
         themes: result.themes.map((theme) => ({ ...theme, topic: brandAiCopy(theme.topic) })),
       })),
-  generateFormWithAI: generateAiForm,
-  streamFormWithAI: streamAiForm,
 };

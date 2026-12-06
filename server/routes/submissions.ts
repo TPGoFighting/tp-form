@@ -1,10 +1,19 @@
 import { Router, type Request, type Response } from 'express';
 import crypto from 'node:crypto';
 import type { SQLInputValue } from 'node:sqlite';
-import { db } from '../db.ts';
+import { db, withTransaction } from '../db.ts';
 import { enqueueSubmissionOutbox, processOutboxBatch, toSubmissionRecord, type SubmissionRow } from '../outbox.ts';
-import { getClientIp, TokenBucketLimiter } from '../ratelimit.ts';
-import { findPublicFormRow, generateReceiptCode, getOwnedFormRow, requireAuth, sha256Hex } from '../security.ts';
+import { createRateLimitMiddleware, getClientIp, TokenBucketLimiter } from '../ratelimit.ts';
+import {
+  collectionAccessError,
+  EMAIL_PATTERN,
+  findPublicFormRow,
+  generateReceiptCode,
+  getOwnedFormRow,
+  readPublishedSchema,
+  requireAuth,
+  sha256Hex,
+} from '../security.ts';
 import { evaluateLogic, getNextPageIndex } from '../../src/shared/logicEngine.ts';
 import type {
   EncryptedEnvelope, FormField, FormSchema, PaginatedSubmissionsResponse, SubmissionRecord, SubmissionStatus,
@@ -13,9 +22,13 @@ import type {
 const router = Router();
 const limiter = new TokenBucketLimiter(8, 0.25);
 const statuses = new Set<SubmissionStatus>(['new', 'pending', 'approved', 'rejected']);
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const formNotPublished = '表单不存在或尚未发布';
 const duplicateMessage = '您已提交过该表单，每人限填一次';
+const limitSubmissions = createRateLimitMiddleware(
+  limiter,
+  '提交过于频繁，请稍后再试',
+  (req) => `${findPublicFormRow(String(req.params.id))?.id ?? String(req.params.id)}:${getClientIp(req)}`
+);
 
 function getSubmission(formId: string, id: string) {
   return db.prepare('SELECT * FROM submissions WHERE form_id = ? AND id = ?').get(formId, id) as
@@ -34,20 +47,6 @@ function isValidEncryptedEnvelope(data: unknown): data is EncryptedEnvelope {
 
 function stringValue(value: unknown, max: number): string | undefined {
   return typeof value === 'string' ? value.trim().slice(0, max) || undefined : undefined;
-}
-
-function collectionError(schema: FormSchema) {
-  const settings = schema.settings;
-  const now = Date.now();
-  if (settings?.acceptingResponses === false) return settings.closedMessage || '该表单已暂停收集回复';
-  if (settings?.openAt && Date.parse(settings.openAt) > now) return '该表单尚未开放';
-  if (settings?.closeAt && Date.parse(settings.closeAt) < now) return '该表单已过截止时间，停止收集';
-}
-
-function matchesSecret(candidate: unknown, expected: string) {
-  return typeof candidate === 'string' && crypto.timingSafeEqual(
-    Buffer.from(sha256Hex(candidate), 'hex'), Buffer.from(sha256Hex(expected), 'hex'),
-  );
 }
 
 function safePatternMatches(pattern: string, value: string): boolean {
@@ -73,7 +72,7 @@ function fieldError(field: FormField, value: unknown, required: boolean): string
 
   switch (field.type) {
     case 'email':
-      if (typeof value === 'string' && emailPattern.test(value)) return;
+      if (typeof value === 'string' && EMAIL_PATTERN.test(value)) return;
       return invalid('请输入有效邮箱');
     case 'phone':
       if (typeof value === 'string' && /^[\d+\- ]{7,20}$/.test(value) && /\d/.test(value) &&
@@ -216,38 +215,21 @@ function quotaError(
   }
 }
 
-function immediateTransaction<T>(work: () => T): T {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const result = work();
-    db.exec('COMMIT');
-    return result;
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
-}
-
-router.post('/forms/:id/submissions', (req, res) => {
+router.post('/forms/:id/submissions', limitSubmissions, (req, res) => {
   const form = findPublicFormRow(String(req.params.id));
   const ip = getClientIp(req);
-  const rate = limiter.consume(`${form?.id ?? String(req.params.id)}:${ip}`);
-  if (!rate.allowed) {
-    res.setHeader('Retry-After', String(rate.retryAfterSec));
-    return res.status(429).json({ error: '提交过于频繁，请稍后再试', retryAfterSec: rate.retryAfterSec });
-  }
-  if (!form || form.status !== 'published' || !form.published_schema_json) {
+  const schema = readPublishedSchema(form);
+  if (!form || !schema) {
     return res.status(404).json({ error: formNotPublished });
   }
 
-  const schema: FormSchema = JSON.parse(form.published_schema_json);
   const settings = schema.settings;
-  const closed = collectionError(schema);
-  if (closed) return res.status(403).json({ error: closed });
   const body = isPlainObject(req.body) ? req.body : {};
-  const password = req.headers['x-form-password'] ?? body.password;
-  if (settings?.accessPassword && !matchesSecret(password, settings.accessPassword)) {
-    return res.status(403).json({ error: '访问密码错误', code: 'PASSWORD_REQUIRED' });
+  const rawPassword = req.headers['x-form-password'] ?? body.password;
+  const providedPassword = typeof rawPassword === 'string' ? rawPassword : undefined;
+  const accessErr = collectionAccessError(schema, { submissionCount: 0, providedPassword });
+  if (accessErr) {
+    return res.status(accessErr.status).json(accessErr.code ? { error: accessErr.error, code: accessErr.code } : { error: accessErr.error });
   }
   if (schema.security?.honeypotEnabled && [body._hp, body.honeypot].some((value) => value != null && value !== '')) {
     return res.status(400).end();
@@ -280,9 +262,9 @@ router.post('/forms/:id/submissions', (req, res) => {
   const deviceType = body.deviceType === 'mobile' || body.deviceType === 'tablet' || body.deviceType === 'desktop'
     ? body.deviceType : inferredDevice;
   const emailAnswer = plaintext?.fields.filter((field) => field.type === 'email')
-    .map((field) => plaintext.data[field.id]).find((value) => typeof value === 'string' && emailPattern.test(value));
+    .map((field) => plaintext.data[field.id]).find((value) => typeof value === 'string' && EMAIL_PATTERN.test(value));
   const email = stringValue(body.respondentEmail, 320);
-  const respondentEmail = (typeof emailAnswer === 'string' ? emailAnswer : email && emailPattern.test(email) ? email : null)?.toLowerCase() ?? null;
+  const respondentEmail = (typeof emailAnswer === 'string' ? emailAnswer : email && EMAIL_PATTERN.test(email) ? email : null)?.toLowerCase() ?? null;
   const editToken = crypto.randomBytes(16).toString('base64url');
   const record: SubmissionRecord = {
     id: 'sub_' + crypto.randomUUID(),
@@ -316,10 +298,11 @@ router.post('/forms/:id/submissions', (req, res) => {
     createdAt: now.toISOString(),
   };
 
-  const rejection = immediateTransaction(() => {
+  const rejection = withTransaction(() => {
     if (settings?.maxSubmissions && settings.maxSubmissions > 0) {
       const { count } = db.prepare('SELECT COUNT(*) AS count FROM submissions WHERE form_id = ?').get(form.id) as { count: number };
-      if (count >= settings.maxSubmissions) return { status: 403, error: '该表单提交名额已满' };
+      const fullErr = collectionAccessError(schema, { submissionCount: count, providedPassword });
+      if (fullErr) return fullErr;
     }
     const ipMatch = "json_extract(meta_json, '$.ipHash') IN (?, ?)";
     const duplicate = settings?.limitOnePerUser === 'email' && respondentEmail
@@ -377,14 +360,14 @@ router.put('/public/forms/:id/submissions/:subId', (req, res) => {
   const entry = getReceiptSubmission(req, res);
   if (!entry) return;
   const { form, row } = entry;
-  if (form.status !== 'published' || !form.published_schema_json) return res.status(404).json({ error: formNotPublished });
-  const schema: FormSchema = JSON.parse(form.published_schema_json);
-  const closed = collectionError(schema);
-  if (closed) return res.status(403).json({ error: closed });
+  const schema = readPublishedSchema(form);
+  if (!schema) return res.status(404).json({ error: formNotPublished });
+  const accessErr = collectionAccessError(schema, { submissionCount: 0, providedPassword: schema.settings?.accessPassword });
+  if (accessErr) return res.status(accessErr.status).json({ error: accessErr.error });
   if (row.is_encrypted || schema.security?.e2eeEnabled) return res.status(403).json({ error: '加密提交仅支持查看' });
   const submission = validatePlaintext(schema, req.body?.data, res);
   if (!submission) return;
-  const rejection = immediateTransaction(() => {
+  const rejection = withTransaction(() => {
     const quota = quotaError(form.id, submission, row.id);
     if (quota) return quota;
     row.data_json = JSON.stringify(submission.data);
@@ -487,7 +470,7 @@ function deleteSubmissions(formId: string, ids: string[]): number {
 router.delete('/forms/:id/submissions/:subId', requireAuth, (req, res) => {
   const form = ownedForm(req, res);
   if (!form) return;
-  immediateTransaction(() => deleteSubmissions(form.id, [String(req.params.subId)]));
+  withTransaction(() => deleteSubmissions(form.id, [String(req.params.subId)]));
   return res.json({ ok: true });
 });
 
@@ -498,7 +481,7 @@ router.post('/forms/:id/submissions/bulk-delete', requireAuth, (req, res) => {
   if (!Array.isArray(ids) || ids.length > 500 || ids.some((id) => typeof id !== 'string' || !id.trim())) {
     return res.status(400).json({ error: '请提供最多 500 个提交记录 ID' });
   }
-  const deletedCount = immediateTransaction(() => deleteSubmissions(form.id, ids));
+  const deletedCount = withTransaction(() => deleteSubmissions(form.id, ids));
   return res.json({ ok: true, deletedCount });
 });
 
@@ -518,7 +501,7 @@ router.delete('/forms/:id/dsar', requireAuth, (req, res) => {
   if (!form) return;
   const query = stringValue(req.query.query, 500);
   if (!query) return res.status(400).json({ error: '请输入邮箱、提交 ID 或回执编号' });
-  const deletedCount = immediateTransaction(() => {
+  const deletedCount = withTransaction(() => {
     const rows = db.prepare(`SELECT id FROM submissions WHERE ${dsarMatch}`).all(form.id, query, query, query) as Array<{ id: string }>;
     return deleteSubmissions(form.id, rows.map((row) => row.id));
   });

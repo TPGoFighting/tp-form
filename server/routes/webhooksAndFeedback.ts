@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { db } from '../db.ts';
+import { db, LEGACY_WORKSPACE_ID } from '../db.ts';
 import { dispatchWebhook, listOutboxEvents, replayDelivery, retryOutboxEvent } from '../outbox.ts';
-import { getClientIp, TokenBucketLimiter } from '../ratelimit.ts';
+import { createRateLimitMiddleware, TokenBucketLimiter } from '../ratelimit.ts';
 import { assertSafeExternalUrl, findPublicFormRow, getOwnedFormRow, optionalAuth, requireAuth } from '../security.ts';
 import type { DeliveryLog, FeedbackRecord } from '../../src/shared/schema.ts';
 
@@ -77,18 +77,13 @@ router.post('/outbox/:eventId/retry', requireAuth, (req, res) => {
   return res.json({ ok: true });
 });
 
-router.post('/feedback', optionalAuth, (req, res) => {
-  const rate = feedbackLimiter.consume(getClientIp(req));
-  if (!rate.allowed) {
-    res.setHeader('Retry-After', String(rate.retryAfterSec));
-    return res.status(429).json({ error: '反馈提交过于频繁，请稍后再试', retryAfterSec: rate.retryAfterSec });
-  }
+router.post('/feedback', optionalAuth, createRateLimitMiddleware(feedbackLimiter, '反馈提交过于频繁，请稍后再试'), (req, res) => {
   const { formId, rating, comment, context } = req.body ?? {};
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
     return res.status(400).json({ error: '评分须为 1 到 5 的整数' });
   }
   const form = typeof formId === 'string' && formId.length <= 160 ? findPublicFormRow(formId) : undefined;
-  const workspaceId = req.auth?.workspaceId ?? form?.workspace_id ?? 'ws_legacy';
+  const workspaceId = req.auth?.workspaceId ?? form?.workspace_id ?? LEGACY_WORKSPACE_ID;
   const contextJson = context && typeof context === 'object' && !Array.isArray(context) ? JSON.stringify(context) : '{}';
   db.prepare(`
     INSERT INTO feedback (workspace_id, form_id, rating, comment, context_json, created_at) VALUES (?, ?, ?, ?, ?, ?)

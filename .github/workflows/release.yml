@@ -119,9 +119,30 @@ jobs:
         working-directory: mobile/android/app
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$KEYSTORE_B64" ]; then
+            if [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+              echo "ERROR: ANDROID_KEYSTORE_BASE64 requires ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, and ANDROID_KEY_PASSWORD." >&2
+              exit 1
+            fi
             echo "$KEYSTORE_B64" | base64 --decode > release.keystore
+            node -e '
+              const fs = require("fs");
+              let g = fs.readFileSync("build.gradle", "utf8");
+              const cfg = `
+        release {
+            storeFile file("release.keystore")
+            storePassword System.getenv("KEYSTORE_PASSWORD")
+            keyAlias System.getenv("KEY_ALIAS")
+            keyPassword System.getenv("KEY_PASSWORD")
+        }`;
+              g = g.replace(/signingConfigs\s*\{/, "signingConfigs {" + cfg);
+              g = g.replace(/buildTypes\s*\{[\s\S]*?release\s*\{/, (m) => m + "\n            signingConfig signingConfigs.release");
+              fs.writeFileSync("build.gradle", g);
+            '
           else
             # Ensure release APK is signed so Android devices can install it directly
             node -e '

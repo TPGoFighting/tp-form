@@ -1,12 +1,15 @@
-import { Router, type Request } from 'express';
+import { Router } from 'express';
 import { spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { findPublicFormRow } from '../security.ts';
+import { resolvePublicOrigin } from '../http.ts';
+import { findPublicFormRow, readPublishedSchema } from '../security.ts';
 import type { FormSchema } from '../../src/shared/schema.ts';
 import { resolveFormShareMeta, type ResolvedShareMeta } from '../../src/shared/shareMeta.ts';
+
+export { resolvePublicOrigin };
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '../../dist');
@@ -19,17 +22,6 @@ export function escapeHtmlAttr(raw: string): string {
     .replace(/'/g, '&#39;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
-}
-
-export function resolvePublicOrigin(req: Request): string {
-  const configured = process.env.PUBLIC_ORIGIN?.trim();
-  if (configured) return configured.replace(/\/+$/, '');
-  const forwardedHost = (req.headers['x-forwarded-host'] as string | undefined)?.split(',')[0]?.trim();
-  const host = forwardedHost || req.headers.host || 'form.tpgofighting.top';
-  const isLocal = /^(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host);
-  const forwardedProto = (req.headers['x-forwarded-proto'] as string | undefined)?.split(',')[0]?.trim();
-  const proto = isLocal ? (forwardedProto || req.protocol || 'http') : 'https';
-  return `${proto}://${host}`.replace(/\/+$/, '');
 }
 
 /** Approximate CJK-aware line wrapping for crisp SVG OG typography. */
@@ -377,13 +369,7 @@ export function resolveHomeShareMeta(origin: string): ResolvedShareMeta {
 }
 
 export function loadFormSchemaById(id: string): FormSchema | null {
-  const row = findPublicFormRow(id);
-  if (!row) return null;
-  try {
-    return JSON.parse(row.published_schema_json || row.schema_json) as FormSchema;
-  } catch {
-    return null;
-  }
+  return readPublishedSchema(findPublicFormRow(id));
 }
 
 // --- WeChat Official Account JS-SDK Token & Ticket Cache ---

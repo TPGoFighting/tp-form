@@ -17,8 +17,9 @@ export type AiPatchOp =
   >>);
 
 export const VALID_FIELD_TYPES = new Set<FieldType>([
-  'short_text', 'long_text', 'email', 'number', 'radio', 'checkbox', 'select', 'rating',
-  'date', 'file', 'signature', 'consent', 'payment', 'heading', 'paragraph', 'divider', 'hidden',
+  'short_text', 'long_text', 'email', 'phone', 'url', 'number', 'radio', 'checkbox', 'select',
+  'rating', 'nps', 'date', 'time', 'file', 'signature', 'consent', 'payment', 'heading',
+  'paragraph', 'divider', 'hidden',
 ]);
 
 const conditionOperators = new Set([

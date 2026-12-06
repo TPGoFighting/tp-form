@@ -9,7 +9,7 @@ import { applyPublicFormShareMetadata } from './core/wechatShare.ts';
 import type { PublicFormPayload } from './shared/schema.ts';
 import { FormRenderer, type FormEditSession } from './components/FormRenderer.tsx';
 import { FormCoverStrip, FormLogoBadge } from './components/ui/FormCover.tsx';
-import { isDarkHex } from './components/ui/motion.ts';
+import { isDarkHex, isFrostedTheme } from './components/ui/motion.ts';
 
 const StudioApp = lazy(() => import('./components/StudioApp.tsx'));
 
@@ -220,7 +220,7 @@ function StandaloneFormPage({ formId }: { formId: string }) {
     const schema = payload?.schema;
     const theme = schema?.theme;
     const isDark = isDarkHex(theme?.surfaceColor);
-    const isFrosted = !theme || theme.presetId === 'tp-frosted' || theme.presetId === 'glacial-mist';
+    const isFrosted = !theme || isFrostedTheme(theme);
     const radiusClass = theme ? getRadiusClass(theme.borderRadius) : 'rounded-2xl';
     const accent = theme?.accentColor || '#2563EB';
 
@@ -350,7 +350,7 @@ function StandaloneFormPage({ formId }: { formId: string }) {
   }
 
   const { schema } = payload;
-  const isFrosted = schema.theme.presetId === 'tp-frosted' || schema.theme.presetId === 'glacial-mist';
+  const isFrosted = isFrostedTheme(schema.theme);
 
   return (
     <div

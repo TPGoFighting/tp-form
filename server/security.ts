@@ -7,6 +7,7 @@ import type { AuthUser, FormSchema } from '../src/shared/schema.ts';
 
 export const SESSION_COOKIE_NAME = 'tp_form_session';
 export const SESSION_TTL_DAYS = 14;
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export interface RequestAuth {
   sessionId: string;
@@ -29,6 +30,57 @@ declare global {
 
 export function sha256Hex(value: string): string {
   return crypto.createHash('sha256').update(value, 'utf8').digest('hex');
+}
+
+export function matchesSecret(expected: string, actual: string): boolean {
+  return crypto.timingSafeEqual(
+    Buffer.from(sha256Hex(expected), 'hex'),
+    Buffer.from(sha256Hex(actual), 'hex')
+  );
+}
+
+export function readPublishedSchema(
+  row: { status: string; published_schema_json: string | null } | null | undefined
+): FormSchema | null {
+  if (!row || row.status !== 'published' || !row.published_schema_json) return null;
+  try {
+    return JSON.parse(row.published_schema_json) as FormSchema;
+  } catch {
+    return null;
+  }
+}
+
+export function computeCompletionRate(views: number, starts: number, completions: number): number {
+  const denom = Math.max(views, starts, completions);
+  return denom > 0 ? Math.round((completions / denom) * 100) : 0;
+}
+
+export function collectionAccessError(
+  schema: FormSchema,
+  opts: { submissionCount: number; providedPassword?: string }
+): { status: number; error: string; code?: 'PASSWORD_REQUIRED' } | null {
+  const settings = schema.settings;
+  const now = Date.now();
+  if (settings?.acceptingResponses === false) {
+    return { status: 403, error: settings.closedMessage || '该表单已暂停收集回复' };
+  }
+  if (settings?.openAt && Date.parse(settings.openAt) > now) {
+    return { status: 403, error: '该表单尚未开放' };
+  }
+  if (settings?.closeAt && Date.parse(settings.closeAt) < now) {
+    return { status: 403, error: '该表单已过截止时间，停止收集' };
+  }
+  if (typeof settings?.maxSubmissions === 'number' && settings.maxSubmissions > 0 && opts.submissionCount >= settings.maxSubmissions) {
+    return { status: 403, error: '该表单提交名额已满' };
+  }
+  if (
+    typeof settings?.accessPassword === 'string' &&
+    settings.accessPassword.length > 0 &&
+    (typeof opts.providedPassword !== 'string' || !matchesSecret(settings.accessPassword, opts.providedPassword))
+  ) {
+    return { status: 403, error: '访问密码错误', code: 'PASSWORD_REQUIRED' };
+  }
+  return null;
 }
 
 export function hashPassword(password: string): string {
@@ -117,11 +169,7 @@ export function createUserSession(userId: string, workspaceId: string): { token:
   return { token, expiresAt };
 }
 
-export function getSessionFromRequest(req: Request): RequestAuth | null {
-  const cookies = parseCookies(req);
-  const authHeader = req.headers.authorization;
-  const bearer = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  const rawToken = cookies[SESSION_COOKIE_NAME] || bearer;
+function lookupValidSession(rawToken: string): RequestAuth | null {
   if (!rawToken || rawToken.length < 16) return null;
 
   const tokenHash = sha256Hex(rawToken);
@@ -164,6 +212,21 @@ export function getSessionFromRequest(req: Request): RequestAuth | null {
     role: row.role,
     createdAt: row.created_at,
   };
+}
+
+export function getSessionFromRequest(req: Request): RequestAuth | null {
+  const cookieToken = parseCookies(req)[SESSION_COOKIE_NAME] || '';
+  const authHeader = req.headers.authorization;
+  const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+
+  if (cookieToken) {
+    const cookieSession = lookupValidSession(cookieToken);
+    if (cookieSession) return cookieSession;
+  }
+  if (bearerToken && bearerToken !== cookieToken) {
+    return lookupValidSession(bearerToken);
+  }
+  return null;
 }
 
 export function toAuthUser(auth: RequestAuth): AuthUser {

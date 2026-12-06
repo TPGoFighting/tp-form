@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SHARE_ASSET_PATTERN, SHARED_MOBILE_MODULES } from './sync-shared.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -205,6 +206,89 @@ function rel(filePath) {
   }
   if (bad.length) fail('ota-and-ci', bad.join('\n  '));
   else pass('ota-and-ci', 'RFC 2046 Buffer send + CI Gradle flags valid');
+}
+
+// 9. Byte-equality between src/shared and mobile/src/shared (no silent drift or orphan files)
+{
+  const srcShared = path.join(ROOT, 'src/shared');
+  const mobShared = path.join(ROOT, 'mobile/src/shared');
+  const allowed = new Set(SHARED_MOBILE_MODULES);
+  const bad = [];
+  for (const name of SHARED_MOBILE_MODULES) {
+    const src = path.join(srcShared, name);
+    const dst = path.join(mobShared, name);
+    if (!fs.existsSync(dst) || !fs.readFileSync(src).equals(fs.readFileSync(dst))) {
+      bad.push(`mobile/src/shared/${name} out of sync with src/shared/${name} (run pnpm run sync:shared)`);
+    }
+  }
+  if (fs.existsSync(mobShared)) {
+    for (const name of fs.readdirSync(mobShared)) {
+      if (name.endsWith('.ts') && !allowed.has(name)) {
+        bad.push(`unexpected mobile/src/shared/${name} (not in SHARED_MOBILE_MODULES)`);
+      }
+    }
+  }
+  if (bad.length) fail('shared-parity', bad.join('\n  '));
+  else pass('shared-parity', `${SHARED_MOBILE_MODULES.length} shared TS modules byte-identical`);
+}
+
+// 10. Byte-equality between public/brand/share and mobile/assets/share
+{
+  const pubShare = path.join(ROOT, 'public/brand/share');
+  const mobShare = path.join(ROOT, 'mobile/assets/share');
+  const bad = [];
+  let count = 0;
+  for (const name of fs.readdirSync(pubShare).sort()) {
+    if (!SHARE_ASSET_PATTERN.test(name)) continue;
+    count++;
+    const dst = path.join(mobShare, name);
+    if (!fs.existsSync(dst) || !fs.readFileSync(path.join(pubShare, name)).equals(fs.readFileSync(dst))) {
+      bad.push(`mobile/assets/share/${name} differs from public/brand/share/${name} (run pnpm run sync:shared)`);
+    }
+  }
+  if (bad.length) fail('share-assets-parity', bad.join('\n  '));
+  else pass('share-assets-parity', `${count} sq/og share JPGs byte-identical`);
+}
+
+// 11. OTA fallback default versions match mobile/app.json expo.version
+{
+  const appVer = JSON.parse(fs.readFileSync(path.join(ROOT, 'mobile/app.json'), 'utf8')).expo.version;
+  const otaServer = fs.readFileSync(path.join(ROOT, 'server/routes/ota.ts'), 'utf8');
+  const otaClient = fs.readFileSync(path.join(ROOT, 'mobile/src/lib/ota.ts'), 'utf8');
+  const bad = [];
+  const srvMatch = /DEFAULT_NATIVE_VERSION\s*=\s*['"]([^'"]+)['"]/.exec(otaServer);
+  if (!srvMatch || srvMatch[1] !== appVer) {
+    bad.push(`server/routes/ota.ts DEFAULT_NATIVE_VERSION (${srvMatch?.[1] ?? 'missing'}) !== mobile/app.json (${appVer})`);
+  }
+  const cliMatch = /Constants\.expoConfig\?\.version\s*\?\?\s*['"]([^'"]+)['"]/.exec(otaClient);
+  if (!cliMatch || cliMatch[1] !== appVer) {
+    bad.push(`mobile/src/lib/ota.ts fallback version (${cliMatch?.[1] ?? 'missing'}) !== mobile/app.json (${appVer})`);
+  }
+  if (bad.length) fail('ota-default-version', bad.join('\n  '));
+  else pass('ota-default-version', `server & client fallbacks match v${appVer}`);
+}
+
+// 12. Server user-facing strings must not leak Antigravity or DAG literals
+{
+  const files = ['server/aiGenerator.ts', 'server/antigravityCli.ts', 'server/routes/ai.ts'];
+  const bad = [];
+  for (const relPath of files) {
+    const fp = path.join(ROOT, relPath);
+    if (!fs.existsSync(fp)) continue;
+    const lines = fs.readFileSync(fp, 'utf8').split('\n');
+    lines.forEach((line, i) => {
+      const trimmed = line.trim();
+      if (trimmed.startsWith('//') || trimmed.startsWith('*')) return;
+      if (/\bDAG\b/.test(line) && /['"`]/.test(line)) {
+        bad.push(`${relPath}:${i + 1}: user-facing DAG literal: ${trimmed.slice(0, 90)}`);
+      }
+      if (/['"`][^'"`]*Antigravity[^'"`]*['"`]/.test(line)) {
+        bad.push(`${relPath}:${i + 1}: capitalized Antigravity string: ${trimmed.slice(0, 90)}`);
+      }
+    });
+  }
+  if (bad.length) fail('server-copy', bad.join('\n  '));
+  else pass('server-copy', `${files.length} server AI files clean`);
 }
 
 for (const c of checks) {

@@ -7,20 +7,21 @@ import { ChevronDown, ChevronLeft } from 'lucide-react-native';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, Linking, Platform, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { coverSource, Input, makeId, report, Toggle, ui } from '@/components/StudioPrimitives';
 import { AppModalSheet, CeramicCard, PillButton, PressScale, StageBackground } from '@/components/UiPrimitives';
 import { SignaturePad } from '@/components/SignaturePad';
 import { api, ApiError, apiAssetUrl, brandAiCopy } from '@/lib/api';
 import { brandImages } from '@/lib/assets';
 import { readLocal, removeLocal, scopedKey, writeLocal } from '@/lib/storage';
+import { encryptSubmissionPayload } from '@/shared/crypto';
 import { evaluateLogic, getNextPageIndex } from '@/shared/logicEngine';
 import { extractUrlPrefills, formatFieldValueForPiping, resolvePipedText } from '@/shared/piping';
-import type { EncryptedEnvelope, FormField, FormSchema, PublicFormPayload, SubmissionRecord, UploadedFileRef } from '@/shared/schema';
+import type { FormField, FormSchema, PublicFormPayload, SubmissionRecord, UploadedFileRef } from '@/shared/schema';
 import { hydrateDevMode, resolveApiBase } from '@/stores/devModeStore';
 import { useAiStore } from '@/stores/aiStore';
 import { useEditorStore } from '@/stores/editorStore';
 import { useToastStore } from '@/stores/toastStore';
 import { colors, hairlineWidth } from '@/theme/tokens';
-import { coverSource, Input, report, studioId, Toggle, ui } from '../studio/[id]/_layout';
 
 type Answers = Record<string, unknown>;
 type Position = { page: number; card: number };
@@ -33,7 +34,7 @@ let deviceTask: Promise<string> | undefined;
 function deviceId() {
   return deviceTask ??= readLocal<string>(deviceKey).then(async (existing) => {
     if (existing) return existing;
-    const id = studioId('device');
+    const id = makeId('device');
     await writeLocal(deviceKey, id).catch(() => {});
     return id;
   });
@@ -47,19 +48,6 @@ function base64(bytes: Uint8Array) {
   let binary = '';
   for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
   return btoa(binary);
-}
-
-async function encryptSubmissionPayload(payload: Answers, publicKey: JsonWebKey): Promise<EncryptedEnvelope> {
-  const subtle = globalThis.crypto.subtle;
-  const rsa = await subtle.importKey('jwk', publicKey, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']);
-  const key = await subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['encrypt']);
-  const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
-  const [ciphertext, rawKey] = await Promise.all([
-    subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(payload))),
-    subtle.exportKey('raw', key),
-  ]);
-  const wrappedKey = await subtle.encrypt({ name: 'RSA-OAEP' }, rsa, rawKey);
-  return { alg: 'RSA-OAEP+AES-256-GCM', iv: base64(iv), ciphertext: base64(new Uint8Array(ciphertext)), encryptedKey: base64(new Uint8Array(wrappedKey)) };
 }
 
 function validDate(text: string) {
@@ -86,6 +74,14 @@ function validate(field: FormField, value: unknown, required: boolean) {
       return typeof value === 'number' && Number.isFinite(value) && value >= (rules?.min ?? -Infinity) && value <= (rules?.max ?? Infinity) ? '' : invalid('请输入符合范围的数字');
     case 'short_text': case 'long_text':
       if (text.length < (rules?.minLength ?? 0) || text.length > (rules?.maxLength ?? Infinity)) return invalid('字数不符合要求');
+      if (text && rules?.pattern && rules.pattern.length <= 200) {
+        const syntax = rules.pattern.replace(/\\.|\[(?:\\.|[^\\\]])*\]/g, '_');
+        if (!/([+*?]|\{\d+,\d*\})\)?(?:[+*?]|\{\d+,\d*\})/.test(syntax)) {
+          try {
+            if (!new RegExp(rules.pattern).test(text)) return invalid('格式不符合要求');
+          } catch {}
+        }
+      }
       return '';
     case 'checkbox':
       return Array.isArray(value) && value.length >= (rules?.minSelected ?? 0) && value.length <= (rules?.maxSelected ?? Infinity)
@@ -165,7 +161,7 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
   const [other, setOther] = useState<Record<string, string>>({});
   const scroll = useRef<ScrollView>(null);
   const start = useRef(0);
-  const sessionId = useRef(studioId('session'));
+  const sessionId = useRef(makeId('session'));
   const seenSteps = useRef(new Set<string>());
   const draftWrites = useRef(Promise.resolve());
   const advancing = useRef(false);
@@ -394,7 +390,7 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
         data, isEncrypted: encrypted, deviceId: await deviceId(), durationMs, ...attribution,
         ...(email && (!encrypted || schema.settings?.limitOnePerUser === 'email') ? { respondentEmail: submitted[email.id] } : {}),
         consentTimestamp: isRecord(consent) && consent.accepted ? consent.timestamp : privacy ? new Date().toISOString() : undefined,
-        policyVersion: consentField?.meta?.policyVersion ?? (schema.security as { privacyPolicyVersion?: string }).privacyPolicyVersion,
+        policyVersion: consentField?.meta?.policyVersion ?? schema.security?.privacyPolicyVersion,
       }, credential);
       setReceipt(response);
       scroll.current?.scrollTo({ y: 0, animated: false });
@@ -455,7 +451,7 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
   const surface = schema?.theme?.surfaceColor || colors.surface;
   const background = schema?.theme?.backgroundColor || colors.stage;
   const defaultBackground = [colors.stage, '#F8FAFC'].includes(background.toUpperCase());
-  const fontScale = (schema?.theme as { fontScale?: string } | undefined)?.fontScale;
+  const fontScale = schema?.theme?.fontScale;
   const sizeOffset = fontScale === 'comfortable' ? 2 : fontScale === 'compact' ? -1 : 0;
   const body = [ui.body, { color: textColor, fontSize: 15 + sizeOffset }];
   const question = [ui.title, { color: textColor, fontSize: 19 + sizeOffset }];
@@ -553,7 +549,7 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
           {!!field.meta?.productName && <Text style={body}>{pipe(field.meta.productName)}</Text>}
           <Text style={[question, { fontVariant: ['tabular-nums'] }]}>{currency} {display}</Text>
           {canTest || preview
-            ? <PillButton label={paid ? '已确认' : '确认金额'} tone="accent" disabled={paid || display === '—'} onPress={() => write(field, { intentId: studioId('pi_demo'), amount: display, currency })} />
+            ? <PillButton label={paid ? '已确认' : '确认金额'} tone="accent" disabled={paid || display === '—'} onPress={() => write(field, { intentId: makeId('pi_demo'), amount: display, currency })} />
             : <PillButton label="打开付款页面" onPress={() => void Linking.openURL(apiAssetUrl('/f/' + encodeURIComponent(id))).catch(report)} />}
         </View>;
       }
@@ -575,7 +571,7 @@ function PublicForm({ id, preview, artifact }: { id: string; preview: boolean; a
       start.current = 0;
       viewed.current = false;
       seenSteps.current.clear();
-      sessionId.current = studioId('session');
+      sessionId.current = makeId('session');
       setAttempt((value) => value + 1);
     }
     scroll.current?.scrollTo({ y: 0, animated: false });

@@ -22,13 +22,11 @@ interface WorkspaceStore {
   setPendingAiPrompt: (prompt: string | null, formId?: string) => void;
   createBlankForm: (title?: string) => Promise<FormSchema>;
   createFormFromTemplate: (template: FormTemplate | FormTemplate['schema'], title?: string) => Promise<FormSchema>;
-  createFromTemplate: (template: FormTemplate | FormTemplate['schema'], title?: string) => Promise<FormSchema>;
   duplicateForm: (id: string) => Promise<FormSchema>;
   deleteForm: (id: string) => Promise<void>;
   restoreForm: (id: string) => Promise<void>;
   purgeForm: (id: string) => Promise<void>;
   deleteTemplate: (id: string) => Promise<void>;
-  toggleAccepting: (id: string, accepting?: boolean) => Promise<boolean>;
 }
 
 export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
@@ -53,15 +51,6 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
     set((state) => ({ forms: [summary, ...state.forms.filter((item) => item.id !== form.id)] }));
     void get().fetchForms().catch(() => {});
     return form;
-  };
-
-  const createFromTemplateImpl = async (template: FormTemplate | FormTemplate['schema'], title?: string) => {
-    const schema = 'schema' in template ? template.schema : template;
-    return rememberCreatedForm(await api.createForm({
-      ...structuredClone(schema),
-      title: title ?? schema.title,
-      status: 'draft',
-    }));
   };
 
   return {
@@ -117,8 +106,14 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
         security: { e2eeEnabled: false, retentionDays: 365, honeypotEnabled: true, gdprConsentRequired: false },
       }));
     },
-    createFormFromTemplate: createFromTemplateImpl,
-    createFromTemplate: createFromTemplateImpl,
+    async createFormFromTemplate(template, title) {
+      const schema = 'schema' in template ? template.schema : template;
+      return rememberCreatedForm(await api.createForm({
+        ...structuredClone(schema),
+        title: title ?? schema.title,
+        status: 'draft',
+      }));
+    },
     async duplicateForm(id) {
       return rememberCreatedForm(await api.duplicateForm(id));
     },
@@ -141,20 +136,6 @@ export const useWorkspaceStore = create<WorkspaceStore>((set, get) => {
     async deleteTemplate(id) {
       await api.deleteTemplate(id);
       set((state) => ({ templates: state.templates.filter((tpl) => tpl.id !== id) }));
-    },
-    async toggleAccepting(id, accepting) {
-      const current = await api.getForm(id);
-      const nextValue = accepting ?? (current.settings?.acceptingResponses === false);
-      const updated: FormSchema = {
-        ...current,
-        settings: { ...(current.settings ?? { acceptingResponses: true }), acceptingResponses: nextValue },
-      };
-      await api.updateForm(id, updated, current.updatedAt);
-      set((state) => ({
-        forms: state.forms.map((item) => (item.id === id ? { ...item, acceptingResponses: nextValue } : item)),
-      }));
-      void get().fetchForms().catch(() => {});
-      return nextValue;
     },
   };
 });

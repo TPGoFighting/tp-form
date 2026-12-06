@@ -127,6 +127,7 @@ export interface ThemeConfig {
   textColor: string;
   borderRadius: 'none' | 'sm' | 'md' | 'lg' | 'full';
   fontFamily: 'sans' | 'serif' | 'mono';
+  fontScale?: 'normal' | 'comfortable' | 'compact';
   buttonStyle: 'solid' | 'outline';
 }
 
@@ -180,9 +181,10 @@ export interface SecurityConfig {
   e2eeEnabled: boolean;
   publicKeyJwk?: JsonWebKey;
   keyFingerprint?: string;
-  retentionDays: 30 | 90 | 365 | 0; // 0 = forever
+  retentionDays: 30 | 90 | 180 | 365 | 0; // 0 = forever
   honeypotEnabled: boolean;
   gdprConsentRequired: boolean;
+  privacyPolicyVersion?: string;
 }
 
 export type FormCoverStyle =

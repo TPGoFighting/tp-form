@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { resolvePublicOrigin } from './share.ts';
+import { resolvePublicOrigin } from '../http.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_RELEASE_URL = 'https://github.com/TPGoFighting/tp-form/releases/latest';

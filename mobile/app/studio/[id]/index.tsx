@@ -6,13 +6,14 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { fieldTypeLabel } from '@/components/FieldPickerSheet';
 import { InspectorSheet } from '@/components/InspectorSheet';
 import { PageOutlineSheet } from '@/components/PageOutlineSheet';
+import { coverSource, makeId, report, StudioScreen, ui } from '@/components/StudioPrimitives';
 import { CeramicCard, IconCircleButton, PillButton, PressScale } from '@/components/UiPrimitives';
 import { parseFormulaBlocks, evaluatePreview } from '@/lib/formulaBlocks';
 import { useAiStore } from '@/stores/aiStore';
 import { useEditorStore } from '@/stores/editorStore';
 import type { FormField } from '@/shared/schema';
 import { colors } from '@/theme/tokens';
-import { coverSource, report, studioId, StudioScreen, ui, useStudio } from './_layout';
+import { useStudio } from './_layout';
 
 function FieldPreview({ field }: { field: FormField }) {
   const formula = parseFormulaBlocks(field.meta?.calcFormula);
@@ -65,7 +66,7 @@ export default function StudioCanvas() {
     if (!await editor.saveNow() && !editor.conflict) report(new Error(useEditorStore.getState().saveError ?? '保存失败'));
   };
   const addPage = () => {
-    const pageId = studioId('p');
+    const pageId = makeId('p');
     editor.mutateSchema((draft) => { draft.pages.push({ id: pageId, title: `第 ${draft.pages.length + 1} 页`, fields: [] }); });
     editor.setActivePage(pageId);
   };
@@ -78,7 +79,7 @@ export default function StudioCanvas() {
   });
 
   if (!schema) return null;
-  return <StudioScreen title="编辑画布" scrollRef={scroll} header={
+  return <StudioScreen title="编辑画布" isRoot scrollRef={scroll} header={
     <PressScale accessibilityLabel={`编辑表单标题 · ${schema.title || '未命名表单'}`} style={styles.headerTitleButton}
       onPress={() => { scroll.current?.scrollTo({ y: 0, animated: false }); titleInput.current?.focus(); }}>
       <Text numberOfLines={1} ellipsizeMode="tail" style={styles.headerTitle}>{schema.title || '未命名表单'}</Text>
@@ -121,7 +122,7 @@ export default function StudioCanvas() {
             <PillButton label="上移" disabled={i === 0} onPress={() => move(i, -1)} />
             <PillButton label="下移" disabled={i === page.fields.length - 1} onPress={() => move(i, 1)} />
             <PillButton label="复制" onPress={() => {
-              const fieldId = studioId('f');
+              const fieldId = makeId('f');
               updateFields((list) => { list.splice(i + 1, 0, { ...field, id: fieldId }); });
               editor.selectField(fieldId);
             }} />

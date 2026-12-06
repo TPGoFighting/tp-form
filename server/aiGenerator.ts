@@ -191,7 +191,7 @@ function resolveLlmTargets(input: GenerateFormInput): LlmTarget[] {
 
   if (process.env.TOKENPOOL_SECONDARY_KEY?.trim()) {
     targets.push({
-      label: 'TokenPool Antigravity',
+      label: 'TokenPool 备用通道',
       provider: 'tokenpool',
       baseUrl: (process.env.TOKENPOOL_SECONDARY_URL || 'http://127.0.0.1:8188/v1').replace(/\/+$/, ''),
       apiKey: process.env.TOKENPOOL_SECONDARY_KEY.trim(),
@@ -225,9 +225,6 @@ function resolveLlmTargets(input: GenerateFormInput): LlmTarget[] {
 
   return targets;
 }
-
-// Shared normalization and patch operations both use this allowlist.
-for (const type of ['phone', 'url', 'time', 'nps'] as const) VALID_FIELD_TYPES.add(type);
 
 const e2eeSetup = '可在「集成与安全」启用端到端加密并备份私钥。';
 const requestsE2ee = (prompt: string) => /端到端|零知识|加密|e2ee/i.test(prompt);
@@ -773,7 +770,7 @@ function generateLocally(input: GenerateFormInput): GenerateFormResult {
 
   return {
     reply: reportE2eeSetup(`已为你构建 **「${sanitized.schema.title}」**：\n\n- **结构规划**：共 ${sanitized.schema.pages.length} 个步骤页，涵盖 ${totalFields} 个字段\n- **逻辑规则**：${
-      sanitized.schema.logicRules.length > 0 ? `已编排 ${sanitized.schema.logicRules.length} 条条件分支并通过 DAG 无环校验` : '按标准线性流转'
+      sanitized.schema.logicRules.length > 0 ? `已编排 ${sanitized.schema.logicRules.length} 条条件分支并通过跳转无环校验` : '按标准线性流转'
     }\n- **同步状态**：已自动写入画布，可直接试填或继续让我调整。`, sanitized.schema, sanitized.highlights, requestsE2ee(prompt)),
     schema: sanitized.schema,
     engine: 'architect',
@@ -1208,13 +1205,13 @@ export async function streamFormFromPrompt(
       });
 
       const valStart = Date.now();
-      emit('step', { id: 'validate', label: '校验 Schema 与 DAG 无环图', status: 'running' });
+      emit('step', { id: 'validate', label: '校验 Schema 与逻辑规则', status: 'running' });
 
       const rawText = proseStreamer.getText() || agyResult.text;
       const { reply, ...sanitized } = extractMarkdownAndSchemaOrPatch(rawText, input);
       const finalReply =
         reply ||
-        `已由服务器 Antigravity 为你构建 **「${sanitized.schema.title}」**（${sanitized.highlights.join(' · ')}），并同步写入画布。`;
+        `已由 AI 助手为你构建 **「${sanitized.schema.title}」**（${sanitized.highlights.join(' · ')}），并同步写入画布。`;
 
       if (!proseStreamer.getEmittedLen() && finalReply) {
         emit('token', { text: finalReply });
@@ -1222,7 +1219,7 @@ export async function streamFormFromPrompt(
 
       emit('step', {
         id: 'validate',
-        label: '校验 Schema 与 DAG 无环图',
+        label: '校验 Schema 与逻辑规则',
         status: 'done',
         durationMs: Date.now() - valStart,
       });
@@ -1252,7 +1249,7 @@ export async function streamFormFromPrompt(
       console.error(`[ai-antigravity-fallback] model=${agyModel} mode=${input.mode ?? 'auto'} err=${errMsg.slice(0, 240)}`);
       emit('step', {
         id: 'agy',
-        label: 'Antigravity 切换容灾',
+        label: 'AI 助手切换容灾',
         status: 'fallback',
         detail: describeAgyFailure(err),
         durationMs: Date.now() - agyStart,
@@ -1315,7 +1312,7 @@ export async function streamFormFromPrompt(
       });
 
       const valStart = Date.now();
-      emit('step', { id: 'validate', label: '校验 Schema 与 DAG 无环图', status: 'running' });
+      emit('step', { id: 'validate', label: '校验 Schema 与逻辑规则', status: 'running' });
 
       const { reply, ...sanitized } = extractMarkdownAndSchemaOrPatch(proseStreamer.getText(), input);
       const finalReply =
@@ -1328,7 +1325,7 @@ export async function streamFormFromPrompt(
 
       emit('step', {
         id: 'validate',
-        label: '校验 Schema 与 DAG 无环图',
+        label: '校验 Schema 与逻辑规则',
         status: 'done',
         durationMs: Date.now() - valStart,
       });
@@ -1421,7 +1418,7 @@ export async function generateFormFromPrompt(input: GenerateFormInput, externalS
       });
       const { reply, ...sanitized } = extractMarkdownAndSchemaOrPatch(agyResult.text, input);
       return {
-        reply: reply || `已由服务器 Antigravity 为你生成「${sanitized.schema.title}」。`,
+        reply: reply || `已由 AI 助手为你生成「${sanitized.schema.title}」。`,
         ...sanitized,
         engine: 'antigravity',
         model: agyResult.model,
@@ -1439,7 +1436,7 @@ export async function generateFormFromPrompt(input: GenerateFormInput, externalS
   if (targets.length === 0) {
     const local = generateLocally(input);
     return attemptedRemote
-      ? { ...local, engine: 'architect-fallback', reply: `${local.reply}\n\n（服务器 Antigravity 暂不可用，已由 TP 本地表单建筑师即时生成）` }
+      ? { ...local, engine: 'architect-fallback', reply: `${local.reply}\n\n（AI 助手暂不可用，已由 TP 本地表单建筑师即时生成）` }
       : local;
   }
 

@@ -73,7 +73,7 @@ function setMeta(selector: string, attr: 'name' | 'property' | 'itemprop', key: 
   el.setAttribute('content', content);
 }
 
-export function isWechatBrowser(): boolean {
+function isWechatBrowser(): boolean {
   if (typeof navigator === 'undefined') return false;
   return /MicroMessenger/i.test(navigator.userAgent);
 }

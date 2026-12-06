@@ -245,9 +245,9 @@ function parseInsightsJson(raw: string, baseline: AiSubmissionInsights, model: s
   const first = raw.indexOf('{');
   const last = raw.lastIndexOf('}');
   const jsonStr = fence?.[1] ?? (first >= 0 && last > first ? raw.slice(first, last + 1) : '');
-  if (!jsonStr) throw new Error('Antigravity 洞察输出缺少 JSON');
+  if (!jsonStr) throw new Error('AI 助手洞察输出缺少 JSON');
   const parsed = JSON.parse(jsonStr) as Partial<AiSubmissionInsights>;
-  if (!parsed || typeof parsed !== 'object') throw new Error('Antigravity 洞察 JSON 无效');
+  if (!parsed || typeof parsed !== 'object') throw new Error('AI 助手洞察 JSON 无效');
 
   const cleanStrings = (list: unknown, max: number) =>
     Array.isArray(list)
