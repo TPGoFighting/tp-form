@@ -69,7 +69,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm test && pnpm build
+      - run: pnpm run guard && pnpm test && pnpm build
       - name: Package and upload Web dist
         env:
           GH_TOKEN: ${{ github.token }}
@@ -108,9 +108,8 @@ jobs:
       - name: Install mobile dependencies
         working-directory: mobile
         run: pnpm install --frozen-lockfile
-      - name: Typecheck mobile
-        working-directory: mobile
-        run: pnpm exec tsc --noEmit
+      - name: Run static guard and typecheck mobile
+        run: node scripts/guard.mjs && pnpm --dir mobile exec tsc --noEmit
       - name: Prebuild Android project
         working-directory: mobile
         env:

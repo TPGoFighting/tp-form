@@ -8,6 +8,8 @@
     "build": "tsc --noEmit && vite build",
     "start": "NODE_ENV=production tsx server/index.ts",
     "test": "vitest run",
+    "guard": "node scripts/guard.mjs",
+    "check": "pnpm run guard && pnpm test && pnpm build && pnpm --dir mobile typecheck",
     "ota:publish": "node scripts/publish-ota.mjs",
     "ota:rollback": "node scripts/publish-ota.mjs --rollback"
   },
